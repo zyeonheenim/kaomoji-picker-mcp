@@ -56,6 +56,24 @@ await t('initialize 返回协议版本与用法说明', () => {
   assert.equal(r.result.protocolVersion, '2025-06-18');
   assert.equal(r.result.serverInfo.name, 'kaomoji-picker');
   assert.match(r.result.instructions, /颜文字库/);
+  // 三条防护：防编造 / 区分谁的情绪 / 防泄漏与人设漂移
+  assert.match(r.result.instructions, /不自己编造/);
+  assert.match(r.result.instructions, /区分「对方的情绪」和「自己的情绪」/);
+  assert.match(r.result.instructions, /不改变既有人设/);
+  assert.match(r.result.instructions, /不透露工具名/);
+});
+
+await t('SKILL.md 存在且与 instructions 保持同步', () => {
+  const p = path.join(ROOT, 'SKILL.md');
+  assert.ok(fs.existsSync(p), '仓库根目录缺 SKILL.md');
+  const s = fs.readFileSync(p, 'utf8');
+  // frontmatter 必须完整，description 决定技能会不会被加载
+  assert.match(s, /^---\nname: kaomoji-picker\ndescription: .+\n---\n/);
+  assert.match(s, /## 0\. 铁律/);
+  // 手册与线上 instructions 不能各说一套
+  for (const kw of ['凭记忆编', '分清「谁的情绪」', '不改变人设', '一条就够']) {
+    assert.ok(s.includes(kw), `SKILL.md 缺关键规则：${kw}`);
+  }
 });
 
 await t('未知协议版本回退到当前版本', () => {

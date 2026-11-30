@@ -224,6 +224,23 @@ search_kaomoji(query: "♡")
 
 `decorate` 信号不足时不会硬猜：早期版本把「加班回家一个人」配成了「加油」，语义直接反了。现在会明说没读到情绪，给几条通用款，让你改用 `pick_kaomoji`。
 
+## 给 AI 的操作手册：`SKILL.md`
+
+仓库根目录有一份 **[`SKILL.md`](./SKILL.md)**，它不是给人看的介绍，而是**写给 AI 的说明书**：什么时候该贴、怎么贴、什么时候绝对不贴、工具不可用时怎么办。
+
+MCP 的 `initialize` 会返回一段简短的 `instructions`，那是每次连接都必须带的摘要；`SKILL.md` 是它的完整版，供支持 Agent Skills 的客户端加载：
+
+```bash
+mkdir -p ~/.claude/skills/kaomoji-picker
+cp SKILL.md ~/.claude/skills/kaomoji-picker/SKILL.md
+```
+
+Claude Code 会在判断「这句话带情绪」时才把整份手册读进上下文——平时不占 token。也可以直接把文件内容粘进任何客户端的系统提示词里，效果一样。
+
+两份内容由测试守着同步：改了 `instructions` 却忘了改 `SKILL.md`，`npm test` 会红。
+
+> 手册里最硬的一条是「只贴服务端返回的候选，不自己编」——库里 22,364 条，模型凭记忆编出来的那几条往往不在库里，或者会在手机上显示成方框。真值在服务端，表达才归模型。
+
 ## 各平台跑法对照
 
 同一个 `core.mjs`，四种外壳。想换平台不用改逻辑，只换入口那几十行。

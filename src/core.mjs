@@ -9,7 +9,7 @@
  */
 import { loadData } from './data.mjs';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export const SERVER = { name: 'kaomoji-picker', version: VERSION };
 
 /**

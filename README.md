@@ -1,7 +1,7 @@
 # kaomoji-picker-mcp
 
 <p align="center">
-[![npm version](https://img.shields.io/npm/v/kaomoji-picker-mcp.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/kaomoji-picker-mcp) [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/kaomoji-picker-mcp.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/kaomoji-picker-mcp) [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
 
   <img src="assets/hero.png" width="820" alt="kaomoji-picker-mcp：按心情挑一条颜文字，22,364 条 · 38 个情绪分类 · 零依赖">
 </p>
@@ -10,7 +10,20 @@
 
 An MCP server that picks kaomoji by mood — 22,364 emoticons across 38 emotion categories, zero dependencies.
 
-<h3 align="center">👇 手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里开始</h3>
+<h3 align="center">👇 第一步：Fork 到自己账号（点一下，仓库就归你了）</h3>
+
+<p align="center">
+  <a href="https://github.com/zyeonheenim/kaomoji-picker-mcp/fork">
+    <img src="https://img.shields.io/badge/%F0%9F%8D%B4%20Fork%20this%20repo-ffd700?style=for-the-badge&logo=github&logoColor=white" height="46" alt="Fork 到自己的 GitHub 账号">
+  </a>
+</p>
+
+<p align="center">
+  <b>先 Fork，再用你自己的副本部署</b><br>
+  <sub>仓库在你名下，以后改分类、塞私有数据都不用求我。</sub>
+</p>
+
+<h3 align="center">👇 第二步：手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里部署</h3>
 
 <p align="center">
   <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzyeonheenim%2Fkaomoji-picker-mcp&project-name=kaomoji-picker-mcp&repository-name=kaomoji-picker-mcp">
@@ -23,10 +36,11 @@ An MCP server that picks kaomoji by mood — 22,364 emoticons across 38 emotion 
 </p>
 
 <p align="center">
-  <b>点一下 → 登录自己的账号 → 两分钟拿到 <code>https://你的项目.vercel.app/mcp</code></b><br>
-  <sub>不买域名、不付钱，花的是你自己的免费额度。</sub>
+  <b>点 Vercel 按钮会自动把仓库克隆到你自己的 GitHub 账号（等于 fork），再建站</b><br>
+  <sub>两分钟拿到 <code>https://你的项目.vercel.app/mcp</code>。不买域名、不付钱，花的是你自己的免费额度。</sub>
 </p>
 
+> **想用自己手动 fork 的那份？** Vercel → Add New → Project → Import 你 fork 的仓库，一样跑。
 > **本项目没有官方公共实例**，也不替任何人付服务器账单。
 > 桌面客户端更省事，根本不用部署：`npx -y kaomoji-picker-mcp`，见下方 [①](#怎么用)。
 
@@ -285,3 +299,15 @@ npm test        # 39 项，覆盖核心 / Worker / 令牌 / Vercel / stdio 五�
 代码 MIT。颜文字数据来自 [kaomoji-collection](https://www.kaomojiya.org)（MIT，41,596 条 / 535 个分类），经 `scripts/build-data.mjs` 映射为 38 个中文情绪分类。原始快照在 `vendor/`，完整处理步骤公开，可复现。
 
 第三方署名的完整说明见 [NOTICE](NOTICE)。
+
+## ⭐ 用之前，先 Fork
+
+**第一步永远是 Fork**——点上面那个按钮，把仓库复制一份到你自己的账号。后面所有部署都发生在**你的**副本上，不依赖我的仓库。
+
+| 你想怎么跑 | 从你的 fork 出发 |
+|---|---|
+| 手机 / 平板 | Vercel → Add New → Project → Import 你 fork 的仓库（偷懒的话点上面的「一键部署」，Vercel 也会在你账号下自动建副本） |
+| 桌面 | `npx -y kaomoji-picker-mcp`（这条走 npm，不用 fork） |
+| 想改数据 | 改你 fork 里的 `scripts/build-data.mjs`，重新 `npm run build` |
+
+star 是夸我，fork 是把它变成你的船 🌊

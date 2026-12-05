@@ -36,6 +36,32 @@ Stuffing 22k emoticons into context is not an option. So it works the other way 
                    ฅ(＾・ω・＾ฅ)    ꒰( ∗•ω•∗ )꒱    (≡･ᴥ･≡)
 ```
 
+## Talk about an animal, get that animal
+
+Animals aren't lumped into one "other" bucket — each has its own category:
+
+| You say | Category | Entries |
+|---|---|---|
+| cat / 小猫 / 猫咪 | cat | 661 |
+| dog / puppy / 小狗 | dog | 509 |
+| bear / 小熊 | bear | 388 |
+| rabbit / bunny / 兔子 | rabbit | 147 |
+| pig / 小猪 | pig | 19 |
+| duck / 鸭子 | duck | 33 |
+| bird / 小鸟 | bird | 38 |
+| fish / 鱼 | fish | 88 |
+| chiikawa / 乌萨奇 / ちいかわ | chiikawa | 159 |
+
+```
+"pig"      → pig        (•̀🐽ᵔ●)ง      ˵ ͠° (oo) °͠ ˵
+"bear"     → bear       ʕ︲ᴥ︲ʔ         ʚʕᴖ ̫ᴖʔɞ
+"chiikawa" → chiikawa   ( ՞˶ᵕ˶՞ )
+```
+
+> The animal data is compiled from public kaomoji collections online (mainly `kawaiiiikaomoji.pages.dev` and SNS Keyboard). Kaomoji are internet folk culture and no copyright is claimed — see [NOTICE](NOTICE). To drop it, follow the three steps there.
+>
+> 23,670 total = 22,364 from kaomoji-collection + 1,306 animal entries.
+
 Or hand it a whole sentence and let it judge:
 
 ```
@@ -45,29 +71,11 @@ decorate("finally finished the exam!!")
   also like: excited
 ```
 
-## Ask in any language, get kaomoji that read anywhere
+## Ask in any language
 
-Two separate problems, solved separately.
+`mood: "happy"`, `"开心"`, `"嬉しい"`, `"행복"` all route to the same category. Japanese and Korean each have 100+ hand-written mood words — not machine translation behind the scenes.
 
-**1. The question can be in Chinese, English, Japanese or Korean.** `mood: "happy"`, `"开心"`, `"嬉しい"`, `"행복"` all route to the same category. Japanese and Korean each have 100+ hand-written mood words — not machine translation behind the scenes.
-
-**2. The answer has the Japanese stripped out by default.** 58.7% of the upstream data carries Japanese onomatopoeia glued to the face (`(´-ω-`)シンドイ…`, `(*´ω`*)ｽﾘ`). In an English or Chinese conversation that reads like a glitch. So the default output removes the *words* and keeps the *drawing*.
-
-The rule is not about length, it is about whether a character is part of the face. `ﾟ ・ ﾉ っ ヾ ヽ 人` are sweat drops, eyes, arms and legs — remove them and the face collapses. Anything that reads as a word (`むり`, `ｽﾘ`, `無理`, `ﾜｸﾜｸ`) goes.
-
-```
-(´-ω-`)シンドイ…        → (´-ω-`)…
-(*´ω`*)ｽﾘ              → (*´ω`*)
-ε=ε=(ﾉ≧ω≦)ﾉﾜｰ         → ε=ε=(ﾉ≧ω≦)
-(×ω×)むり…             → (×ω×)…
-(ﾟヮﾟ)                 → (ﾟヮﾟ)   ← would become empty brackets, so the original is kept
-```
-
-Better a little leftover kana than a broken face: 99.6% of the library cleans up safely, and the 0.4% that would collapse (mostly eye-only faces) fall back to the original automatically.
-
-Want the Japanese flavour? Pass `raw: true` and nothing is touched.
-
-> Why not *translate* the onomatopoeia into the user's language: `ｷｭﾝ` is the sound of a heart skipping, `ｽﾘｽﾘ` is the sound of nuzzling. Machine translation turns those into `*sound of heart*`, which is worse than nothing. Symbols are already international.
+Kaomoji come back verbatim. `(´-ω-`)シンドイ…` stays `(´-ω-`)シンドイ…` — the symbols are the international part, and rewriting them only makes them read wrong.
 
 ## Quick start
 
@@ -172,7 +180,7 @@ HTTP mode speaks both `POST /mcp` (Streamable HTTP) and `GET /sse` (legacy SSE).
 
 | Tool | What it does |
 |---|---|
-| `pick_kaomoji` | The core one. Describe a mood, get candidates. Supports category, count, `exclude`, and `raw` |
+| `pick_kaomoji` | The core one. Describe a mood, get candidates. Supports category, count, `exclude` |
 | `decorate` | Hand it a sentence, get it back with a matching kaomoji appended |
 | `search_kaomoji` | Keyword or symbol search (`"cat"`, `"♡"`, `"star"`) |
 | `list_categories` | All 44 categories with counts and a sample |
@@ -181,7 +189,7 @@ HTTP mode speaks both `POST /mcp` (Streamable HTTP) and `GET /sse` (legacy SSE).
 pick_kaomoji(mood: "proud but pretending not to be", count: 3)
 pick_kaomoji(mood: "", category: "cat", quality: "any")
 pick_kaomoji(mood: "happy", exclude: ["(^m^)"])     // avoid what you already used
-pick_kaomoji(mood: "疲れた", raw: true)              // Japanese input, keep the original text
+pick_kaomoji(mood: "开心", exclude: ["(^m^)"])       // skip what the last turn used
 decorate(text: "finally finished the exam!!")
 search_kaomoji(query: "♡")
 ```

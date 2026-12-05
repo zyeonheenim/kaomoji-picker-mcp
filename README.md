@@ -40,9 +40,9 @@ An MCP server that picks kaomoji by mood — 22,364 emoticons across 38 emotion 
   <sub>两分钟拿到 <code>https://你的项目.vercel.app/mcp</code>。不买域名、不付钱，花的是你自己的免费额度。</sub>
 </p>
 
-> **想用自己手动 fork 的那份？** Vercel → Add New → Project → Import 你 fork 的仓库，一样跑。
+> **💡想用自己手动 fork 的那份？** Vercel → Add New → Project → Import 你 fork 的仓库，一样跑。
 >
-> **想零安装先试试？** 有一个免费公共实例，作者自掏腰包、带限流、可能随时下线：
+> **✨想零安装先试试？** 有一个免费公共实例，作者自掏腰包、带限流、可能随时下线：
 > `https://kaomoji.zyeonheenim.stream/mcp`（国内可直连，不用梯子）。
 > 只是给你试个味道——长期用、要稳定，还是 fork 自建或桌面端 `npx`，见下方 [①](#怎么用)。
 > 桌面客户端更省事，根本不用部署：`npx -y kaomoji-picker-mcp`。

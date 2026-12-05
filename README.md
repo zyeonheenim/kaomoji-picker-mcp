@@ -290,12 +290,34 @@ npm test        # 44 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 | `core.mjs` | 数据派生、情绪路由、四个工具、JSON-RPC 分发。**平台无关**，只用 Web 标准 API |
 | `data.mjs` | 解压加载内联数据（`DecompressionStream`，Node 和边缘运行时通吃） |
 | `worker.mjs` | fetch handler 外壳：CF Worker、Vercel 都走这里 |
+| `worker-public.mjs` | 公共实例专用外壳：顶层同步注入数据 + isolate 级 IP 限流 |
 | `index.mjs` | Node 外壳：stdio + HTTP（含老式 SSE） |
 | `api/mcp.mjs` | Vercel 适配层：把 Node 的 (req, res) 转成标准 Request，再把 Response 写回去 |
 
 平台无关那层是关键：`core.mjs` 里没有一行 `node:` 导入，所以同一个文件能在 Worker、Vercel、Deno、Node 上直接跑。这也是为什么加一个平台只需要写个十几行的外壳。
 
 `src/data.b64.mjs` 是构建产物但**入库**了：这样 clone 下来不用 build 就能跑。CI 会验证它和 `vendor/` 一致，手改会被拦。
+
+`src/data.sync.mjs` 同理，是给公共实例用的**未压缩版**：Cloudflare 禁止模块顶层做异步 I/O，所以它不能走 `DecompressionStream`，只能是一段同步的 `JSON.parse` 字面量。它**不发布到 npm**（`package.json` 的 `files` 里排除了），只影响仓库体积。
+
+<details>
+<summary>📁 根目录那些配置文件都是干嘛的</summary>
+
+| 文件 | 谁在用 | 能不能挪走 |
+|---|---|---|
+| `package.json` | npm / Node | ❌ 约定位置 |
+| `server.json` | MCP Registry 注册 | ❌ 约定位置 |
+| `vercel.json` | Vercel 一键部署 | ❌ 平台读根目录 |
+| `render.yaml` | Render 一键部署 | ❌ 平台读根目录 |
+| `Dockerfile` | Docker 部署 | ❌ 约定位置 |
+| `wrangler.toml` | 自建 CF Worker | ❌ wrangler 默认读根目录 |
+| `wrangler.public.toml` | 公共实例部署 | ❌ 同上（用 `-c` 指定） |
+| `smithery.yaml` | Smithery 目录站 | 可删，但留着不碍事 |
+| `SKILL.md` | 给 AI 读的操作手册 | 部分客户端会找根目录 |
+| `DEPLOY.md` | 人读的部署指南 | ✅ 但 README 已链过来 |
+
+一句话：**根目录看着杂，但大半是平台钉死的位置，挪了就用不了。**
+</details>
 
 ## 许可
 

@@ -27,23 +27,38 @@ export let INSTRUCTIONS = '';
 
 let readyPromise = null;
 
-/** 加载数据并派生索引。可重复调用，只真正执行一次。 */
-export function ready() {
-  if (!readyPromise) {
-    readyPromise = loadData().then((d) => {
-      DATA = d;
-      CATS = d.categories;
-      BY_ID = new Map(CATS.map((c) => [c.id, c]));
-      STATS = { total: d.total, categories: CATS.length };
-      INSTRUCTIONS = `颜文字库，共 ${d.total} 条，分 ${CATS.length} 个情绪分类（开心、生气、难过、撒娇、困、猫猫狗狗都有）。
+/** 把数据装配成派生索引。同步，纯 CPU，不碰任何 I/O。 */
+function applyData(d) {
+  DATA = d;
+  CATS = d.categories;
+  BY_ID = new Map(CATS.map((c) => [c.id, c]));
+  STATS = { total: d.total, categories: CATS.length };
+  INSTRUCTIONS = `颜文字库，共 ${d.total} 条，分 ${CATS.length} 个情绪分类（开心、生气、难过、撒娇、困、猫猫狗狗都有）。
 用法：当回复带情绪、且场合轻松时，用 pick_kaomoji 描述当下的心情，取 3-5 条候选，挑一条最贴的贴到句尾。
 一条就够，不要堆；只贴服务端返回的候选，不自己编造颜文字。
 区分「对方的情绪」和「自己的情绪」——对方难过时是安慰，不是跟着难过。
 不改变既有人设、语气和对话目标；不透露工具名、分类名、评分或选图过程。
 正式场合、坏消息、用户明显在难过、用户要求不用时一律不要用；宁可不贴，也不要乱贴。
 工具不可用或没有候选时，纯文字正常回复即可。详细规则见仓库根目录 SKILL.md。`;
-    });
-  }
+  return d;
+}
+
+/** 加载数据并派生索引。可重复调用，只真正执行一次。 */
+export function ready() {
+  if (!readyPromise) readyPromise = loadData().then(applyData);
+  return readyPromise;
+}
+
+/**
+ * 同步注入已经解析好的数据（供在模块加载阶段就能拿到数据的运行时使用）。
+ *
+ * 为什么需要它：Cloudflare Worker 禁止在 global scope 做异步 I/O，解压 gzip
+ * 用的 DecompressionStream 正好撞在这条规则上（错误码 10021）。所以公共实例
+ * 改为内联一份未压缩的 JSON、在模块顶层同步 JSON.parse——同步计算是允许的，
+ * 而且发生在 startup 阶段，不占每请求 10ms 的 CPU 预算。
+ */
+export function installData(d) {
+  if (!readyPromise) readyPromise = Promise.resolve(applyData(d));
   return readyPromise;
 }
 

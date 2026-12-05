@@ -429,6 +429,10 @@ import zlib from 'node:zlib';
 
 const CHECK = process.argv.includes('--check');
 const inlinePath = path.join(ROOT, 'src/data.b64.mjs');
+// 同步版数据：不压缩、不 base64，直接是一段 JSON.parse 字面量。
+// 给 Cloudflare Worker 的模块顶层用——CF 禁止 global scope 做异步 I/O
+// （DecompressionStream 也算），但允许同步的 JSON.parse。
+const syncPath = path.join(ROOT, 'src/data.sync.mjs');
 const json = JSON.stringify(out);
 
 if (CHECK) {
@@ -466,6 +470,24 @@ if (CHECK) {
     process.exit(1);
   }
   console.log(`✅ 内联数据与 vendor/ 一致（${(got.length / 1024).toFixed(0)} KB 内容）`);
+
+  // 同步版同样要校验：它是 JSON.parse 的字面量，直接比内容
+  if (!fs.existsSync(syncPath)) {
+    console.error(`❌ 找不到 ${syncPath}，先跑一次 npm run build`);
+    process.exit(1);
+  }
+  const syncSrc = fs.readFileSync(syncPath, 'utf8');
+  const sm = syncSrc.match(/export default JSON\.parse\(("(?:[^"\\]|\\.)*")\);/);
+  if (!sm) {
+    console.error(`❌ ${syncPath} 格式不对，找不到 export default JSON.parse(...)`);
+    process.exit(1);
+  }
+  const syncGot = JSON.parse(sm[1]);
+  if (syncGot !== json) {
+    console.error('❌ 同步版数据与 vendor/ 不一致，本地跑 npm run build 后重新提交 src/data.sync.mjs');
+    process.exit(1);
+  }
+  console.log(`✅ 同步版数据一致（${(syncGot.length / 1024).toFixed(0)} KB 内容）`);
 } else {
   const gz = zlib.gzipSync(Buffer.from(json, 'utf8'), { level: 9 });
   const b64 = gz.toString('base64');
@@ -475,4 +497,13 @@ if (CHECK) {
     'utf8'
   );
   console.log(`   gzip ${(gz.length / 1024).toFixed(0)} KB → base64 ${(b64.length / 1024).toFixed(0)} KB（内联用）`);
+
+  fs.writeFileSync(
+    syncPath,
+    `// 自动生成，勿手改。由 scripts/build-data.mjs 从 data/kaomoji.json 生成。\n` +
+      `// 不压缩的同步版：Cloudflare Worker 的模块顶层禁止异步 I/O，只能用同步 JSON.parse 预加载。\n` +
+      `export default JSON.parse(${JSON.stringify(json)});\n`,
+    'utf8'
+  );
+  console.log(`   同步版 ${(fs.statSync(syncPath).size / 1024).toFixed(0)} KB（CF 顶层预加载用）`);
 }

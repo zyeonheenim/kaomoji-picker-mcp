@@ -447,9 +447,15 @@ await t('公共入口：不同 IP 的限流互不影响', async () => {
   assert.equal(r.status, 200);
 });
 
-await t('公共入口：允许顶层 await（CF startup 预加载数据）', () => {
+await t('公共入口：顶层同步注入数据（CF 禁止 global scope 异步 I/O）', () => {
   const s = fs.readFileSync(path.join(ROOT, 'src/worker-public.mjs'), 'utf8');
-  assert.ok(/^await ready\(\);/m.test(s), 'worker-public.mjs 应包含顶层 await ready()');
+  assert.ok(/^installData\(SYNC_DATA\);/m.test(s), 'worker-public.mjs 应在顶层同步调用 installData(SYNC_DATA)');
+  // 反向守卫：这里绝不能出现顶层 await，CF 会以 10021 拒绝部署
+  assert.ok(!/^await\s/m.test(s), 'worker-public.mjs 不应有顶层 await（CF 会报 10021）');
+  // 同步版数据必须是 JSON.parse 字面量，不能依赖异步解压
+  const sync = fs.readFileSync(path.join(ROOT, 'src/data.sync.mjs'), 'utf8');
+  assert.ok(/^export default JSON\.parse\(/m.test(sync), 'data.sync.mjs 应为同步 JSON.parse 导出');
+  assert.ok(!/DecompressionStream/.test(sync), 'data.sync.mjs 不应含 DecompressionStream');
 });
 
 /* ---------------------------------------------------------------- 汇总 */

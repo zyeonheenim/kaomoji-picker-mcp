@@ -9,7 +9,8 @@
     "kaomoji-picker-mcp": "src/index.mjs"
   },
   "files": [
-    "src/",
+    "src/*.mjs",
+    "!src/data.sync.mjs",
     "SKILL.md",
     "README.md",
     "LICENSE",

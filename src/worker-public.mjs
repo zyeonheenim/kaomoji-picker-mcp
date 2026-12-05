@@ -1,10 +1,12 @@
 /**
  * 公共实例专用入口（Cloudflare Worker）
  *
- * 和 src/worker.mjs 的差别只有三处：
- *   1. 顶层 await ready()：数据在模块 startup 阶段就解压好，请求时不再现解压。
- *      CF 的 startup 有独立的 1 秒预算，不计入每请求 10ms 的 CPU 限制；
- *      而普通 worker.mjs 是「首个请求进来才解压」，冷启动那一下容易踩线。
+ * 和 src/worker.mjs 的差别有三处：
+ *   1. 数据在模块顶层同步注入（installData），请求阶段零解析开销。
+ *      CF 禁止 global scope 做异步 I/O——最初写的「顶层 await ready()」会被
+ *      直接拒绝（错误码 10021，DecompressionStream 算异步 I/O）。改用未压缩
+ *      的 data.sync.mjs + 同步 JSON.parse 绕开：同步计算允许，且发生在
+ *      startup 阶段，不计入每请求 10ms 的 CPU 预算。
  *   2. 内置 isolate 级 IP 限流（第三层防御）。第一层是 CF 的 Rate Limiting Rule
  *      （WAF 层拦截，不消耗 Worker 请求额度也不耗 CPU），第二层是 Bot Fight Mode；
  *      这层只兜单实例内的突发，不跨 isolate。
@@ -12,10 +14,11 @@
  *
  * 部署：wrangler deploy -c wrangler.public.toml
  */
-import { checkToken, dispatch, ready, homePage, jsonResponse, CORS, STATS, VERSION } from './core.mjs';
+import SYNC_DATA from './data.sync.mjs';
+import { checkToken, dispatch, installData, homePage, jsonResponse, CORS, STATS, VERSION } from './core.mjs';
 
-// === 顶层预加载：发生在 Worker startup，不占请求 CPU ===
-await ready();
+// === 顶层同步预加载：发生在 Worker startup，不占请求 CPU ===
+installData(SYNC_DATA);
 
 const REPO = 'https://github.com/zyeonheenim/kaomoji-picker-mcp';
 const MCP_PATHS = new Set(['/mcp', '/', '/api/mcp']);

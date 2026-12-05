@@ -1,0 +1,15 @@
+# 公共实例专用部署配置（Cloudflare Worker）
+#
+# 用法：wrangler deploy -c wrangler.public.toml
+# 与 wrangler.toml 的区别：入口换成 worker-public.mjs（顶层预加载 + 内置限流），
+# 并绑定自定义域。workers.dev 在国内不通，公共实例必须挂自有域名。
+name = "kaomoji-picker-public"
+main = "src/worker-public.mjs"
+compatibility_date = "2026-11-01"
+
+[[routes]]
+pattern = "kaomoji.zyeonheenim.stream"
+custom_domain = true
+
+[observability]
+enabled = true

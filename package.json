@@ -24,7 +24,8 @@
     "test": "node test/test.mjs",
     "start": "node src/index.mjs",
     "http": "node src/index.mjs --http",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deploy:public": "wrangler deploy -c wrangler.public.toml"
   },
   "keywords": [
     "mcp",

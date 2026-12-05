@@ -277,7 +277,7 @@ Cloudflare 想省掉装 wrangler 的话：`npm run build` 会生成 `dist/worker
 ```bash
 npm run build   # vendor/kaomoji.json → src/data.b64.mjs（+ dist/worker.js）
 npm run check   # 验证提交的内联数据能由 vendor/ 完全重建
-npm test        # 39 项，覆盖核心 / Worker / 令牌 / Vercel / stdio 五条线
+npm test        # 44 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公共实例六条线
 ```
 
 `src/` 分层：

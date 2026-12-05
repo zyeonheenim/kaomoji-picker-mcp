@@ -405,6 +405,53 @@ await t('子进程能完成 initialize → tools/call 往返', async () => {
   assert.equal(out[1].result.structuredContent.items.length, 2);
 });
 
+/* ------------------------------------------------------------ 5. 公共实例入口 */
+
+console.log('\npublic worker');
+
+const publicReq = (p, method = 'GET', ip = '1.2.3.4', body) =>
+  new Request('http://localhost' + p, {
+    method,
+    headers: { 'cf-connecting-ip': ip, 'content-type': 'application/json', accept: 'application/json' },
+    body: method === 'POST' ? body : undefined,
+  });
+
+await t('公共入口：顶层预加载后 /health 直接可用', async () => {
+  const { default: pub } = await import('../src/worker-public.mjs');
+  const r = await pub.fetch(publicReq('/health'), {});
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.total, STATS.total);
+});
+
+await t('公共入口：同一 IP 超过 60 次/10 秒被 429', async () => {
+  const { default: pub } = await import('../src/worker-public.mjs');
+  const codes = [];
+  for (let i = 0; i < 62; i++) {
+    const r = await pub.fetch(
+      publicReq('/mcp', 'POST', '203.0.113.7', JSON.stringify({ jsonrpc: '2.0', id: i, method: 'initialize', params: {} })),
+      {}
+    );
+    codes.push(r.status);
+  }
+  assert.equal(codes.filter((c) => c === 200).length, 60, '前 60 次应放行');
+  assert.equal(codes[60], 429, '第 61 次应被限流');
+});
+
+await t('公共入口：不同 IP 的限流互不影响', async () => {
+  const { default: pub } = await import('../src/worker-public.mjs');
+  const r = await pub.fetch(
+    publicReq('/mcp', 'POST', '198.51.100.9', JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })),
+    {}
+  );
+  assert.equal(r.status, 200);
+});
+
+await t('公共入口：允许顶层 await（CF startup 预加载数据）', () => {
+  const s = fs.readFileSync(path.join(ROOT, 'src/worker-public.mjs'), 'utf8');
+  assert.ok(/^await ready\(\);/m.test(s), 'worker-public.mjs 应包含顶层 await ready()');
+});
+
 /* ---------------------------------------------------------------- 汇总 */
 
 console.log(`\n${fail ? '❌' : '✅'} ${pass} 通过 / ${fail} 失败\n`);

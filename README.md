@@ -312,7 +312,6 @@ npm test        # 44 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 | `Dockerfile` | Docker 部署 | ❌ 约定位置 |
 | `wrangler.toml` | 自建 CF Worker | ❌ wrangler 默认读根目录 |
 | `wrangler.public.toml` | 公共实例部署 | ❌ 同上（用 `-c` 指定） |
-| `smithery.yaml` | Smithery 目录站 | 可删，但留着不碍事 |
 | `SKILL.md` | 给 AI 读的操作手册 | 部分客户端会找根目录 |
 | `DEPLOY.md` | 人读的部署指南 | ✅ 但 README 已链过来 |
 

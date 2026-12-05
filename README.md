@@ -5,12 +5,12 @@
 <p align="center">
 [![npm version](https://img.shields.io/npm/v/kaomoji-picker-mcp.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/kaomoji-picker-mcp) [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
 
-  <img src="assets/hero.png" width="820" alt="kaomoji-picker-mcp：按心情挑一条颜文字，22,364 条 · 38 个情绪分类 · 零依赖">
+  <img src="assets/hero.png" width="820" alt="kaomoji-picker-mcp：按心情挑一条颜文字，23,670 条 · 44 个情绪分类 · 零依赖">
 </p>
 
-**给 AI 一个「按心情挑颜文字」的能力。22,364 条颜文字，38 个情绪分类，零依赖。**
+**给 AI 一个「按心情挑颜文字」的能力。23,670 条颜文字，44 个情绪分类，零依赖。**
 
-An MCP server that picks kaomoji by mood — 22,364 emoticons across 38 emotion categories, zero dependencies.
+An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categories, zero dependencies.
 
 <h3 align="center">👇 第一步：Fork 到自己账号（点一下，仓库就归你了）</h3>
 
@@ -107,6 +107,8 @@ AI 本来就会读情绪，缺的只是一个仓库——能听懂「被夸了�
 > 动物这部分数据整理自公开网络上的颜文字合集（主要来源 `kawaiiiikaomoji.pages.dev`
 > 与 SNS Keyboard）。颜文字是网络公共文化产物，本项目对其不作权利主张，
 > 详见 [NOTICE](NOTICE)。不需要的话按 NOTICE 里的三步移除即可。
+>
+> 口径：全库 23,670 条 = kaomoji-collection 的 22,364 条 + 动物补充的 1,306 条。
 
 `decorate` 更省事，丢一整句进去：
 ```
@@ -271,7 +273,7 @@ HTTP 模式同时支持两种传输：`POST /mcp`（Streamable HTTP）和 `GET /
 | `pick_kaomoji` | 核心。描述心情/场景，取候选。支持指定分类、要几条、避重、`raw` 保留日文原味 |
 | `decorate` | 丢一整句话进去，服务端判情绪 + 配好成品 |
 | `search_kaomoji` | 按关键词或符号搜（「猫」「♡」「星星」） |
-| `list_categories` | 列出 38 个分类的家底 |
+| `list_categories` | 列出 44 个分类的家底 |
 
 ```
 pick_kaomoji(mood: "被夸了不好意思", count: 3)
@@ -315,7 +317,7 @@ Claude Code 会在判断「这句话带情绪」时才把整份手册读进上�
 
 两份内容由测试守着同步：改了 `instructions` 却忘了改 `SKILL.md`，`npm test` 会红。
 
-> 手册里最硬的一条是「只贴服务端返回的候选，不自己编」——库里 22,364 条，模型凭记忆编出来的那几条往往不在库里，或者会在手机上显示成方框。真值在服务端，表达才归模型。
+> 手册里最硬的一条是「只贴服务端返回的候选，不自己编」——库里 23,670 条，模型凭记忆编出来的那几条往往不在库里，或者会在手机上显示成方框。真值在服务端，表达才归模型。
 
 ## 各平台跑法对照
 
@@ -379,7 +381,7 @@ npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 
 ## 许可
 
-代码 MIT。颜文字数据来自 [kaomoji-collection](https://www.kaomojiya.org)（MIT，41,596 条 / 535 个分类），经 `scripts/build-data.mjs` 映射为 38 个中文情绪分类。原始快照在 `vendor/`，完整处理步骤公开，可复现。
+代码 MIT。主体颜文字数据来自 [kaomoji-collection](https://www.kaomojiya.org)（MIT，41,596 条 / 535 个分类），经 `scripts/build-data.mjs` 映射为 38 个中文情绪分类。原始快照在 `vendor/`，完整处理步骤公开，可复现。另有 1,306 条动物补充数据，来源与权利说明见 [NOTICE](NOTICE)。
 
 第三方署名的完整说明见 [NOTICE](NOTICE)。
 

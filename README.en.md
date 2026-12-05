@@ -3,7 +3,7 @@
 [中文](README.md) · **English**
 
 <p align="center">
-  <img src="assets/hero.png" width="820" alt="kaomoji-picker-mcp — pick a kaomoji by mood. 22,364 kaomoji · 38 emotion categories · zero dependencies">
+  <img src="assets/hero.png" width="820" alt="kaomoji-picker-mcp — pick a kaomoji by mood. 23,670 kaomoji · 44 categories · zero dependencies">
 </p>
 
 [![npm version](https://img.shields.io/npm/v/kaomoji-picker-mcp.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/kaomoji-picker-mcp)
@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
 
-**Give your AI a sense of mood, not a pile of emoticons. 22,364 kaomoji in 38 emotion categories, zero dependencies.**
+**Give your AI a sense of mood, not a pile of emoticons. 23,670 kaomoji in 44 categories, zero dependencies.**
 
 Your model already understands feelings. What it lacks is a drawer to pull from — something that reads "my boss just praised me and I'm trying not to look smug" and returns three kaomoji that actually fit.
 
@@ -175,7 +175,7 @@ HTTP mode speaks both `POST /mcp` (Streamable HTTP) and `GET /sse` (legacy SSE).
 | `pick_kaomoji` | The core one. Describe a mood, get candidates. Supports category, count, `exclude`, and `raw` |
 | `decorate` | Hand it a sentence, get it back with a matching kaomoji appended |
 | `search_kaomoji` | Keyword or symbol search (`"cat"`, `"♡"`, `"star"`) |
-| `list_categories` | All 38 categories with counts and a sample |
+| `list_categories` | All 44 categories with counts and a sample |
 
 ```
 pick_kaomoji(mood: "proud but pretending not to be", count: 3)
@@ -213,7 +213,7 @@ Claude Code only reads the whole file when it decides a message carries emotion,
 
 Tests keep the two in sync: change `instructions` and forget `SKILL.md`, and `npm test` goes red.
 
-> The hardest rule in there: *only use the candidates the server returned, never invent one.* The library has 22,364 entries; anything the model makes up from memory is probably not in it, and may well render as a box on a phone. Ground truth lives on the server, expression belongs to the model.
+> The hardest rule in there: *only use the candidates the server returned, never invent one.* The library has 23,670 entries; anything the model makes up from memory is probably not in it, and may well render as a box on a phone. Ground truth lives on the server, expression belongs to the model.
 
 ## Platform matrix
 
@@ -255,7 +255,7 @@ The platform-agnostic layer is the point: `core.mjs` imports nothing from `node:
 
 ## License
 
-Code is MIT. Kaomoji data comes from [kaomoji-collection](https://www.kaomojiya.org) (MIT, 41,596 entries / 535 categories), mapped into 38 Chinese-labelled emotion categories by `scripts/build-data.mjs`. The raw snapshot lives in `vendor/` and the whole pipeline is reproducible.
+Code is MIT. The main kaomoji data comes from [kaomoji-collection](https://www.kaomojiya.org) (MIT, 41,596 entries / 535 categories), mapped into 38 Chinese-labelled emotion categories by `scripts/build-data.mjs`. The raw snapshot lives in `vendor/` and the whole pipeline is reproducible. A further 1,306 animal entries are included; their source and rights note is in [NOTICE](NOTICE).
 
 Full third-party attribution in [NOTICE](NOTICE).
 

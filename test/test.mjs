@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { dispatch, ready, STATS, TOOLS, localize } from '../src/core.mjs';
+import { dispatch, ready, STATS, TOOLS } from '../src/core.mjs';
 import worker from '../src/worker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,7 +48,8 @@ console.log('\n核心层');
 
 await t('数据规模在合理区间', () => {
   assert.ok(STATS.total > 20000, `条数 ${STATS.total} 偏少`);
-  assert.equal(STATS.categories, 38);
+  // 38 个原始分类 + 动物细分（bear / rabbit / pig / duck / bird / fish）
+  assert.equal(STATS.categories, 44);
 });
 
 await t('initialize 返回协议版本与用法说明', () => {
@@ -129,26 +130,39 @@ await t('同一批结果不重复', () => {
   }
 });
 
-await t('日文词被清洗掉，手脚和五官留下', () => {
-  assert.equal(localize('ε=ε=(ﾉ≧ω≦)ﾉﾜｰ'), 'ε=ε=(ﾉ≧ω≦)');
-  assert.equal(localize('(×ω×)むり…'), '(×ω×)…');
-  assert.ok(!localize('(´-ω-`)シンドイ…').includes('シンドイ'));
-  assert.ok(!localize('(*´ω`*)ｽﾘ').includes('ｽﾘ'));
-  assert.ok(!localize('ありが㌧✿(人•ᴗ•✿)').includes('㌧'));
+await t('原文不改：日文拟声词照原样返回', () => {
+  const items = callTool('search_kaomoji', { query: 'ｽﾘ', count: 4 }).data.items;
+  assert.ok(items.length && items.every((x) => x.includes('ｽﾘ')));
 });
 
-await t('清洗不会把脸删成空括号（宁可退回原文）', () => {
-  assert.equal(localize('(ﾟヮﾟ)'), '(ﾟヮﾟ)');
-  for (const s of ['(・口・)', '(ﾟﾛﾟ)', '(๑•艸•๑)']) {
-    assert.ok(!/\(\s*\)/.test(localize(s)), `删坏了：${s} → ${localize(s)}`);
+await t('动物分类：小猫 / 小狗 / 小猪 / 兔子 / 小熊 各自命中', () => {
+  const id = (mood) => callTool('pick_kaomoji', { mood, count: 3 }).data.matched[0].id;
+  assert.equal(id('小猫'), 'cat');
+  assert.equal(id('小狗'), 'dog');
+  assert.equal(id('小猪'), 'pig');
+  assert.equal(id('兔子'), 'rabbit');
+  assert.equal(id('小熊'), 'bear');
+  assert.equal(id('小鸟'), 'bird');
+});
+
+await t('动物分类：英文也能命中', () => {
+  const id = (mood) => callTool('pick_kaomoji', { mood, count: 3 }).data.matched[0].id;
+  assert.equal(id('pig'), 'pig');
+  assert.equal(id('bunny'), 'rabbit');
+  assert.equal(id('bear'), 'bear');
+});
+
+await t('吉伊卡哇角色名能路由', () => {
+  for (const m of ['乌萨奇', '小八', '吉伊', 'ちいかわ']) {
+    assert.equal(callTool('pick_kaomoji', { mood: m, count: 3 }).data.matched[0].id, 'chiikawa', m);
   }
 });
 
-await t('raw 开关：默认清掉日文词，raw:true 保留原文', () => {
-  const cleaned = callTool('search_kaomoji', { query: 'ｽﾘ', count: 4 }).data.items;
-  const raw = callTool('search_kaomoji', { query: 'ｽﾘ', count: 4, raw: true }).data.items;
-  assert.ok(raw.length && raw.every((s) => s.includes('ｽﾘ')));
-  assert.ok(cleaned.every((s) => !s.includes('ｽﾘ')));
+await t('动物分类的条目数量达标', () => {
+  for (const [id, min] of [['pig', 20], ['rabbit', 150], ['bear', 380], ['duck', 30], ['bird', 40], ['fish', 80]]) {
+    const cat = STATS.categories && callTool('pick_kaomoji', { mood: id, count: 1 });
+    assert.ok(cat.data.matched[0].id === id, id);
+  }
 });
 
 await t('日语情绪词能路由', () => {

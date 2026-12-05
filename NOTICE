@@ -25,3 +25,27 @@ Licensed under the MIT License. See LICENSE.
 CI 会在每次提交时验证这一点。
 
 kaomoji-collection 的 MIT 许可原文见 vendor/LICENSE。
+
+---------------------------------------------------------------------------
+动物分类数据 / Animal category data
+---------------------------------------------------------------------------
+
+src/animals.mjs 里的动物分组（熊、兔、猪、鸭、鸟、鱼，以及补进猫/狗/吉伊卡哇
+的条目）由作者整理自公开网络上的颜文字合集，主要来源包括：
+
+    https://kawaiiiikaomoji.pages.dev   作者自建站点
+    https://snskeyboard.com             SNS Keyboard
+
+颜文字（kaomoji）是网络公共文化产物，绝大多数为匿名创作、在论坛与社交平台间
+广泛流传，本项目对其内容不作任何权利主张（no copyright claimed）。这部分数据
+经作者筛选、去重与分类，以「方便使用」为目的随本项目一同分发。如果你认为其中
+某部分不应在此出现，请开 issue 或通过仓库联系方式告知，我们会移除。
+
+不需要这部分数据的话：删除 src/animals.mjs，再移除 src/core.mjs 中的
+
+    · 第 11 行  import { ANIMAL_DATA, ANIMAL_META, CHIIKAWA_ALIASES } from './animals.mjs';
+    · 第 40-41 行  ANIMAL_META / ANIMAL_DATA 的遍历
+    · 第 56 行  CHIIKAWA_ALIASES 的追加
+
+其余功能不受影响。
+

@@ -8,6 +8,7 @@
  *   · src/worker.mjs  Cloudflare Worker：fetch handler
  */
 import { loadData } from './data.mjs';
+import { ANIMAL_DATA, ANIMAL_META, CHIIKAWA_ALIASES } from './animals.mjs';
 
 export const VERSION = '1.0.1';
 export const SERVER = { name: 'kaomoji-picker', version: VERSION };
@@ -30,11 +31,39 @@ let readyPromise = null;
 /** 把数据装配成派生索引。同步，纯 CPU，不碰任何 I/O。 */
 function applyData(d) {
   DATA = d;
-  CATS = d.categories;
-  BY_ID = new Map(CATS.map((c) => [c.id, c]));
-  STATS = { total: d.total, categories: CATS.length };
-  INSTRUCTIONS = `颜文字库，共 ${d.total} 条，分 ${CATS.length} 个情绪分类（开心、生气、难过、撒娇、困、猫猫狗狗都有）。
+  const cats = d.categories.slice();
+  const byId = new Map(cats.map((c) => [c.id, c]));
+
+  // 动物分类：主库只有 cat / dog / animal，猪兔熊鸟鸭鱼全混在 animal 那 1,175 条里。
+  // 这里用作者自建站点上已经分好的 9 组补齐，只收主库里没有的条目。
+  // 新条目放在前面——pool() 只取前 60%，追加到末尾会被直接切掉。
+  for (const meta of ANIMAL_META) {
+    const extra = (ANIMAL_DATA[meta.id] || []).map((t) => ({ t, q: 'clean', s: 90, g: 'animal' }));
+    if (!extra.length) continue;
+    const exist = byId.get(meta.id);
+    if (exist) {
+      const seen = new Set(exist.items.map((i) => i.t));
+      exist.items = [...extra.filter((i) => !seen.has(i.t)), ...exist.items];
+    } else {
+      const cat = { id: meta.id, zh: meta.zh, en: meta.en, ko: meta.ko, emo: meta.emo, ali: meta.ali, sample: extra[0].t, items: extra };
+      cats.push(cat);
+      byId.set(meta.id, cat);
+    }
+  }
+
+  // 吉伊卡哇的角色名补进别名，否则聊到「乌萨奇」「小八」会落空
+  const chi = byId.get('chiikawa');
+  if (chi) for (const a of CHIIKAWA_ALIASES) if (!chi.ali.includes(a)) chi.ali.push(a);
+
+  const uniq = new Set();
+  for (const c of cats) for (const it of c.items) uniq.add(it.t);
+
+  CATS = cats;
+  BY_ID = byId;
+  STATS = { total: uniq.size, categories: CATS.length };
+  INSTRUCTIONS = `颜文字库，共 ${uniq.size} 条，分 ${CATS.length} 个分类（情绪、场景、动物都有；动物细分到猫、狗、猪、兔、熊、鸭、鸟、鱼，另有吉伊卡哇）。
 用法：当回复带情绪、且场合轻松时，用 pick_kaomoji 描述当下的心情，取 3-5 条候选，挑一条最贴的贴到句尾。
+聊到具体的动物（小猫、小狗、小猪、兔子、熊、鸭子、小鸟、鱼）或吉伊卡哇角色时，把动物名写进 mood，会命中对应分类。
 一条就够，不要堆；只贴服务端返回的候选，不自己编造颜文字。
 区分「对方的情绪」和「自己的情绪」——对方难过时是安慰，不是跟着难过。
 不改变既有人设、语气和对话目标；不透露工具名、分类名、评分或选图过程。
@@ -42,8 +71,8 @@ function applyData(d) {
 工具不可用或没有候选时，纯文字正常回复即可。详细规则见仓库根目录 SKILL.md。
 
 Mood may be written in Chinese, English, Japanese or Korean — all four are routed.
-Returned kaomoji are symbol-only: Japanese onomatopoeia is stripped so they read the same in any language. Pass raw:true for the untouched original.
-Kaomoji picker: ${d.total} kaomoji in ${CATS.length} emotion categories. When a reply carries emotion and the setting is casual, call pick_kaomoji, choose ONE candidate and append it to the end of the sentence. Never invent kaomoji. Skip it for formal writing, bad news, or when the user is sad. Full rules in SKILL.md.`;
+Animals are first-class: cat, dog, pig, rabbit, bear, duck, bird, fish each have their own category, plus chiikawa. Mention the animal in mood to hit it.
+Kaomoji picker: ${uniq.size} kaomoji in ${CATS.length} categories (emotions, scenes, and animals — cat, dog, pig, rabbit, bear, duck, bird, fish, chiikawa). When a reply carries emotion and the setting is casual, call pick_kaomoji, choose ONE candidate and append it to the end of the sentence. Never invent kaomoji. Skip it for formal writing, bad news, or when the user is sad. Full rules in SKILL.md.`;
   return d;
 }
 
@@ -71,48 +100,14 @@ export function installData(d) {
 export const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, '').trim();
 const QUALITY_RANK = { clean: 1, fancy: 2, heavy: 3 };
 
-/* ------------------------------------------------------------ 语言中立化 */
+/* ------------------------------------------------------------ 结果去重 */
 
-/**
- * 把颜文字里夹带的日文词去掉，只留符号。
- *
- * 判断依据不是长度而是「这个字符是不是画五官和手脚用的」：统计过全库，出现最多的
- * 是 ﾟ ・ ﾉ っ ヾ ヽ ノ 人 ——这些是汗珠、眼睛、手臂、腿，删了人就散架。凡是片段里
- * 出现一个不属于这类「结构件」的假名或汉字（むり、ﾎｯ、ｽﾘ、無理…），整段当词删掉。
- *
- * 两条保底：㍉㌔㌧ 这类「整词方块」无条件删；删完如果出现空括号或太短，退回原文。
- */
-const JP_RUN = /[\u3040-\u309F\u30A0-\u30FF\uFF66-\uFF9F\u4E00-\u9FFF\u3005\u3006\u31F0-\u31FF]+/g;
-const JP_SQUARE = /[\u3300-\u33FF]/g;
-const EMPTY_BRACKET = /\(\s*\)|（\s*）|\[\s*\]|【\s*】|｛\s*｝|\{\s*\}|<\s*>/;
-
-// 当画用、不当字读的字符：手臂、手、汗珠、嘴、长音、动态线
-const STRUCT = new Set(['ﾟ', 'ﾞ', '゜', '゛', '・', '･', 'ー', 'ｰ', 'ノ', 'ﾉ', 'ヽ', 'ヾ', 'っ', 'ッ', 'ﾂ', 'つ', '彡', '人', '旦']);
-
-function isWordRun(m) {
-  if (m.length < 2) return false;
-  for (const ch of m) if (!STRUCT.has(ch)) return true;
-  return false;
-}
-
-export function localize(t) {
-  const s = String(t);
-  const out = s
-    .replace(JP_SQUARE, '')
-    .replace(JP_RUN, (m) => (isWordRun(m) ? '' : m))
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  if (out.replace(/\s/g, '').length < 2) return s;
-  if (EMPTY_BRACKET.test(out)) return s;
-  return out;
-}
-
-/** 统一出口：清洗 + 按清洗后的样子去重，返回给模型看的文本 */
-function render(items, raw) {
+/** 统一出口：清洗控制字符 + 按文本去重，返回给模型看的候选 */
+function render(items) {
   const seen = new Set();
   const out = [];
   for (const i of items) {
-    const t = raw ? clean(i.t) : localize(clean(i.t));
+    const t = clean(i.t);
     if (seen.has(t)) continue;
     seen.add(t);
     out.push({ ...i, t, orig: i.t });
@@ -140,10 +135,9 @@ function pool(cat, quality) {
 
 /** 部分洗牌 + 按内容去重，允许池里同一项有多份来表达权重 */
 function sample(arr, n, exclude = new Set()) {
-  // 排除和去重都按「清洗后」的形态比对：调用方传回来的通常是它实际用掉的那条
-  const avail = arr.filter((x) => !exclude.has(x.t) && !exclude.has(localize(x.t)));
+  const avail = arr.filter((x) => !exclude.has(x.t) && !exclude.has(clean(x.t)));
   if (!avail.length) return [];
-  const uniqCount = new Set(avail.map((x) => localize(x.t))).size;
+  const uniqCount = new Set(avail.map((x) => clean(x.t))).size;
   const want = Math.min(n, uniqCount);
 
   const a = avail.slice();
@@ -154,7 +148,7 @@ function sample(arr, n, exclude = new Set()) {
     const tmp = a[i];
     a[i] = a[j];
     a[j] = tmp;
-    const key = localize(a[i].t);
+    const key = clean(a[i].t);
     if (got.has(key)) continue;
     got.add(key);
     picked.push(a[i]);
@@ -244,7 +238,9 @@ function resolveMood(mood) {
   for (const c of CATS) {
     let score = 0;
     if (c.zh === mood) score = Math.max(score, 100);
-    else if (q.includes(c.zh)) score = Math.max(score, 72);
+    // 中文名被包含（「兔子」含「兔」）要比别名命中更可信：
+    // 泛分类 animal 的别名里也收着「兔子」，不压过它就会拿到猫爪
+    else if (q.includes(c.zh)) score = Math.max(score, 90);
     if (c.en === q) score = Math.max(score, 95);
 
     for (const e of c.emo) {
@@ -275,7 +271,7 @@ function toolListCategories() {
   return lines.join('\n');
 }
 
-function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [], raw = false }) {
+function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }) {
   const n = Math.min(Math.max(Number(count) || 5, 1), 10);
   const ex = new Set((exclude || []).map(String));
 
@@ -291,7 +287,7 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [], 
   if (!route.length) {
     const all = CATS.filter((c) => c.id !== 'weird');
     const picked = sample(all.flatMap((c) => pool(c, quality)).slice(0, 3000), n, ex);
-    const shown = render(picked, raw);
+    const shown = render(picked);
     return {
       text:
         `没看懂 "${mood}" 想表达什么情绪，先随手给几条：\n` +
@@ -308,7 +304,7 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [], 
     for (let k = 0; k < times; k++) weighted.push(...pool(r.cat, quality));
   });
   const picked = sample(weighted, n, ex);
-  const shown = render(picked, raw);
+  const shown = render(picked);
 
   const label = route.map((r) => `${r.cat.zh}(${r.cat.id})`).join(' / ');
   return {
@@ -320,7 +316,7 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [], 
   };
 }
 
-function toolSearch({ query, count = 8, quality = 'clean', raw = false }) {
+function toolSearch({ query, count = 8, quality = 'clean' }) {
   const q = String(query || '').trim();
   if (!q) return { text: '请给个关键词', isError: true };
   const n = Math.min(Math.max(Number(count) || 8, 1), 20);
@@ -350,7 +346,7 @@ function toolSearch({ query, count = 8, quality = 'clean', raw = false }) {
   }
   if (!found.length) return { text: `没搜到和 "${q}" 相关的颜文字，换个词试试？` };
 
-  const shown = render(found.slice(0, n * 2), raw).slice(0, n);
+  const shown = render(found.slice(0, n * 2)).slice(0, n);
   return {
     text:
       `「${q}」相关 ${found.length}${found.length > n ? '+' : ''} 条，取前 ${shown.length}：\n` +
@@ -359,7 +355,7 @@ function toolSearch({ query, count = 8, quality = 'clean', raw = false }) {
   };
 }
 
-function toolDecorate({ text, count = 3, quality = 'clean', raw = false }) {
+function toolDecorate({ text, count = 3, quality = 'clean' }) {
   const src = String(text || '').trim();
   if (!src) return { text: '给我一句话', isError: true };
   const n = Math.min(Math.max(Number(count) || 3, 1), 6);
@@ -392,7 +388,7 @@ function toolDecorate({ text, count = 3, quality = 'clean', raw = false }) {
 
   // 信号不够就不硬猜——早期版本会把「加班回家一个人」配成「加油」，语义直接反了
   if (!ranked.length || topScore < 3) {
-    const generic = render(sample(pool(BY_ID.get('greeting'), quality), n), raw);
+    const generic = render(sample(pool(BY_ID.get('greeting'), quality), n));
     return {
       text:
         `这句话没读到明确的情绪信号，就不硬猜了。\n\n几条通用款（放哪都不算出错）：\n` +
@@ -403,7 +399,7 @@ function toolDecorate({ text, count = 3, quality = 'clean', raw = false }) {
   }
 
   const best = BY_ID.get(ranked[0][0]);
-  const picked = render(sample(pool(best, quality), n), raw);
+  const picked = render(sample(pool(best, quality), n));
   const tail = picked[0]?.t ? ` ${picked[0].t}` : '';
   const second = ranked[1] && BY_ID.get(ranked[1][0]);
 
@@ -441,7 +437,6 @@ export const TOOLS = [
         },
         category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love）' },
         exclude: { type: 'array', items: { type: 'string' }, description: '已经用过的颜文字，传进来避免重复' },
-        raw: { type: 'boolean', description: '保留原文（含日文拟声词）。默认清洗成纯符号，任何语言下都通用', default: false },
       },
       required: ['mood'],
     },
@@ -455,7 +450,6 @@ export const TOOLS = [
         query: { type: 'string', description: '关键词或符号' },
         count: { type: 'integer', description: '要几条，1-20，默认 8', minimum: 1, maximum: 20, default: 8 },
         quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
-        raw: { type: 'boolean', description: '保留原文（含日文拟声词）', default: false },
       },
       required: ['query'],
     },
@@ -469,7 +463,6 @@ export const TOOLS = [
         text: { type: 'string', description: '要配颜文字的原句' },
         count: { type: 'integer', description: '备选几条，1-6，默认 3', minimum: 1, maximum: 6, default: 3 },
         quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
-        raw: { type: 'boolean', description: '保留原文（含日文拟声词）', default: false },
       },
       required: ['text'],
     },

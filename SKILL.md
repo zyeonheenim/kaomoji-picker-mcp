@@ -9,7 +9,7 @@ description: 给 AI 的回复挑一个日式颜文字。当用户语气带情绪
 
 ## 0. 铁律：只贴服务端给你的东西
 
-- **只从 `pick_kaomoji` 返回的候选里挑，不要自己凭记忆编一个颜文字。** 库里有 22,364 条，你脑补的那几条大概率不在里面，或者会在对方手机上显示成方框。
+- **只从 `pick_kaomoji` 返回的候选里挑，不要自己凭记忆编一个颜文字。** 库里有 23,670 条，你脑补的那几条大概率不在里面，或者会在对方手机上显示成方框。
 - **不解释选图过程。** 不要说出「我调用了 pick_kaomoji」「命中 happy 分类」「这条是 clean 档」「评分 72」这类话，也不要在正文、括号、代码块、列表里复述或翻译分类名和评分。用户要的是一句自然的话，不是一次工具调用汇报。
 - 工具不可用、超时、没有候选时：**就用纯文字正常回复**，不要编一个颜文字顶上，也不要为此道歉或解释技术故障。宁可这一句没有表情。
 
@@ -24,6 +24,13 @@ description: 给 AI 的回复挑一个日式颜文字。当用户语气带情绪
 | 用户说「别发表情」「只输出 JSON」「按格式回」 | 不用，且优先遵守用户 |
 
 判断不了就**不用**。少贴一条没有任何损失，贴错一条很难收回。
+
+## 1.5 动物有独立分类
+
+聊到具体动物时，把动物名直接写进 `mood`，会命中对应分类，而不是拿到泛泛的「其他动物」：
+
+`小猫→猫`、`小狗→狗`、`小猪→猪`、`兔子→兔`、`小熊→熊`、`鸭子→鸭`、`小鸟→鸟`、`鱼→鱼`。
+吉伊卡哇的角色名也认：`乌萨奇`、`小八`、`吉伊`、`ちいかわ`。
 
 ## 2. 关键：分清「谁的情绪」
 
@@ -61,4 +68,4 @@ description: 给 AI 的回复挑一个日式颜文字。当用户语气带情绪
 - **Keep the persona.** Do not turn a terse character into a sparkly one.
 - **One is enough.** Not two, not every line, not every turn.
 - **Skip it** in formal writing, bad news, when the user is hurting, or when they asked you not to. Silence beats a wrong face.
-- Mood may be written in Chinese, English, Japanese or Korean. Output is symbol-only by default (Japanese words stripped); pass `raw: true` if the user wants the original flavour.
+- Mood may be written in Chinese, English, Japanese or Korean. Animals have their own categories — mention the animal (cat, dog, pig, rabbit, bear, duck, bird, fish) and it routes there.

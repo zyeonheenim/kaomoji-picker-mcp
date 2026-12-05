@@ -58,7 +58,7 @@ Animals aren't lumped into one "other" bucket — each has its own category:
 "chiikawa" → chiikawa   ( ՞˶ᵕ˶՞ )
 ```
 
-> The animal data is compiled from public kaomoji collections online (mainly `kawaiiiikaomoji.pages.dev` and SNS Keyboard). Kaomoji are internet folk culture and no copyright is claimed — see [NOTICE](NOTICE). To drop it, follow the three steps there.
+> The animal data is compiled from public kaomoji collections online. Kaomoji are internet folk culture and no copyright is claimed — see [NOTICE](NOTICE). To drop it, follow the three steps there.
 >
 > 23,670 total = 22,364 from kaomoji-collection + 1,306 animal entries.
 

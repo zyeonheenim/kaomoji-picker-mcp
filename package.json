@@ -1,7 +1,7 @@
 {
   "name": "kaomoji-picker-mcp",
   "version": "1.0.1",
-  "description": "MCP server that picks kaomoji by mood — 22,364 emoticons across 38 emotion categories. 按情绪挑颜文字的 MCP 服务器。",
+  "description": "MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categories. 按情绪挑颜文字的 MCP 服务器。",
   "mcpName": "io.github.zyeonheenim/kaomoji-picker",
   "type": "module",
   "license": "MIT",
@@ -44,7 +44,7 @@
     "type": "git",
     "url": "git+https://github.com/zyeonheenim/kaomoji-picker-mcp.git"
   },
-  "homepage": "https://kaomoji.zyeonheenim.stream",
+  "homepage": "https://github.com/zyeonheenim/kaomoji-picker-mcp",
   "bugs": {
     "url": "https://github.com/zyeonheenim/kaomoji-picker-mcp/issues"
   }

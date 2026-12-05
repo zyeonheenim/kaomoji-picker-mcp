@@ -31,10 +31,9 @@ kaomoji-collection 的 MIT 许可原文见 vendor/LICENSE。
 ---------------------------------------------------------------------------
 
 src/animals.mjs 里的动物分组（熊、兔、猪、鸭、鸟、鱼，以及补进猫/狗/吉伊卡哇
-的条目）由作者整理自公开网络上的颜文字合集，主要来源包括：
+的条目）由作者整理自公开网络上的颜文字合集，主要来源：
 
-    https://kawaiiiikaomoji.pages.dev   作者自建站点
-    https://snskeyboard.com             SNS Keyboard
+    https://snskeyboard.com    SNS Keyboard
 
 颜文字（kaomoji）是网络公共文化产物，绝大多数为匿名创作、在论坛与社交平台间
 广泛流传，本项目对其内容不作任何权利主张（no copyright claimed）。这部分数据

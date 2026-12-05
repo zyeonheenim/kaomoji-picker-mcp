@@ -53,3 +53,12 @@ description: 给 AI 的回复挑一个日式颜文字。当用户语气带情绪
 ## 5. 一句话总结
 
 > AI 说心情，服务端找货；你只负责把那一条轻轻放在句尾，然后像什么都没发生过一样继续说话。
+
+## 6. English summary
+
+- **Only use what the server returns.** Never invent a kaomoji; 22,364 real entries beat your memory, and made-up ones often render as boxes.
+- **Whose mood is it?** Comforting a sad user is not the same as being sad. Match the reply, not the input.
+- **Keep the persona.** Do not turn a terse character into a sparkly one.
+- **One is enough.** Not two, not every line, not every turn.
+- **Skip it** in formal writing, bad news, when the user is hurting, or when they asked you not to. Silence beats a wrong face.
+- Mood may be written in Chinese, English, Japanese or Korean. Output is symbol-only by default (Japanese words stripped); pass `raw: true` if the user wants the original flavour.

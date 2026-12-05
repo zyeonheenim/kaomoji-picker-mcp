@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { dispatch, ready, STATS, TOOLS } from '../src/core.mjs';
+import { dispatch, ready, STATS, TOOLS, localize } from '../src/core.mjs';
 import worker from '../src/worker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -127,6 +127,40 @@ await t('同一批结果不重复', () => {
     const items = callTool('pick_kaomoji', { mood: '开心', count: 8 }).data.items;
     assert.equal(new Set(items).size, items.length);
   }
+});
+
+await t('日文词被清洗掉，手脚和五官留下', () => {
+  assert.equal(localize('ε=ε=(ﾉ≧ω≦)ﾉﾜｰ'), 'ε=ε=(ﾉ≧ω≦)');
+  assert.equal(localize('(×ω×)むり…'), '(×ω×)…');
+  assert.ok(!localize('(´-ω-`)シンドイ…').includes('シンドイ'));
+  assert.ok(!localize('(*´ω`*)ｽﾘ').includes('ｽﾘ'));
+  assert.ok(!localize('ありが㌧✿(人•ᴗ•✿)').includes('㌧'));
+});
+
+await t('清洗不会把脸删成空括号（宁可退回原文）', () => {
+  assert.equal(localize('(ﾟヮﾟ)'), '(ﾟヮﾟ)');
+  for (const s of ['(・口・)', '(ﾟﾛﾟ)', '(๑•艸•๑)']) {
+    assert.ok(!/\(\s*\)/.test(localize(s)), `删坏了：${s} → ${localize(s)}`);
+  }
+});
+
+await t('raw 开关：默认清掉日文词，raw:true 保留原文', () => {
+  const cleaned = callTool('search_kaomoji', { query: 'ｽﾘ', count: 4 }).data.items;
+  const raw = callTool('search_kaomoji', { query: 'ｽﾘ', count: 4, raw: true }).data.items;
+  assert.ok(raw.length && raw.every((s) => s.includes('ｽﾘ')));
+  assert.ok(cleaned.every((s) => !s.includes('ｽﾘ')));
+});
+
+await t('日语情绪词能路由', () => {
+  assert.equal(callTool('pick_kaomoji', { mood: '嬉しい', count: 3 }).data.matched[0].id, 'happy');
+  assert.equal(callTool('pick_kaomoji', { mood: '疲れた', count: 3 }).data.matched[0].id, 'tired');
+  assert.equal(callTool('pick_kaomoji', { mood: 'かわいい', count: 3 }).data.matched[0].id, 'cute');
+});
+
+await t('韩语情绪词能路由', () => {
+  assert.equal(callTool('pick_kaomoji', { mood: '너무 피곤해', count: 3 }).data.matched[0].id, 'tired');
+  assert.equal(callTool('pick_kaomoji', { mood: '고마워', count: 3 }).data.matched[0].id, 'thanks');
+  assert.equal(callTool('pick_kaomoji', { mood: '화이팅', count: 3 }).data.matched[0].id, 'cheer');
 });
 
 await t('count 超出范围被夹紧', () => {

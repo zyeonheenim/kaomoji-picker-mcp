@@ -39,7 +39,11 @@ function applyData(d) {
 区分「对方的情绪」和「自己的情绪」——对方难过时是安慰，不是跟着难过。
 不改变既有人设、语气和对话目标；不透露工具名、分类名、评分或选图过程。
 正式场合、坏消息、用户明显在难过、用户要求不用时一律不要用；宁可不贴，也不要乱贴。
-工具不可用或没有候选时，纯文字正常回复即可。详细规则见仓库根目录 SKILL.md。`;
+工具不可用或没有候选时，纯文字正常回复即可。详细规则见仓库根目录 SKILL.md。
+
+Mood may be written in Chinese, English, Japanese or Korean — all four are routed.
+Returned kaomoji are symbol-only: Japanese onomatopoeia is stripped so they read the same in any language. Pass raw:true for the untouched original.
+Kaomoji picker: ${d.total} kaomoji in ${CATS.length} emotion categories. When a reply carries emotion and the setting is casual, call pick_kaomoji, choose ONE candidate and append it to the end of the sentence. Never invent kaomoji. Skip it for formal writing, bad news, or when the user is sad. Full rules in SKILL.md.`;
   return d;
 }
 
@@ -67,6 +71,55 @@ export function installData(d) {
 export const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, '').trim();
 const QUALITY_RANK = { clean: 1, fancy: 2, heavy: 3 };
 
+/* ------------------------------------------------------------ 语言中立化 */
+
+/**
+ * 把颜文字里夹带的日文词去掉，只留符号。
+ *
+ * 判断依据不是长度而是「这个字符是不是画五官和手脚用的」：统计过全库，出现最多的
+ * 是 ﾟ ・ ﾉ っ ヾ ヽ ノ 人 ——这些是汗珠、眼睛、手臂、腿，删了人就散架。凡是片段里
+ * 出现一个不属于这类「结构件」的假名或汉字（むり、ﾎｯ、ｽﾘ、無理…），整段当词删掉。
+ *
+ * 两条保底：㍉㌔㌧ 这类「整词方块」无条件删；删完如果出现空括号或太短，退回原文。
+ */
+const JP_RUN = /[\u3040-\u309F\u30A0-\u30FF\uFF66-\uFF9F\u4E00-\u9FFF\u3005\u3006\u31F0-\u31FF]+/g;
+const JP_SQUARE = /[\u3300-\u33FF]/g;
+const EMPTY_BRACKET = /\(\s*\)|（\s*）|\[\s*\]|【\s*】|｛\s*｝|\{\s*\}|<\s*>/;
+
+// 当画用、不当字读的字符：手臂、手、汗珠、嘴、长音、动态线
+const STRUCT = new Set(['ﾟ', 'ﾞ', '゜', '゛', '・', '･', 'ー', 'ｰ', 'ノ', 'ﾉ', 'ヽ', 'ヾ', 'っ', 'ッ', 'ﾂ', 'つ', '彡', '人', '旦']);
+
+function isWordRun(m) {
+  if (m.length < 2) return false;
+  for (const ch of m) if (!STRUCT.has(ch)) return true;
+  return false;
+}
+
+export function localize(t) {
+  const s = String(t);
+  const out = s
+    .replace(JP_SQUARE, '')
+    .replace(JP_RUN, (m) => (isWordRun(m) ? '' : m))
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (out.replace(/\s/g, '').length < 2) return s;
+  if (EMPTY_BRACKET.test(out)) return s;
+  return out;
+}
+
+/** 统一出口：清洗 + 按清洗后的样子去重，返回给模型看的文本 */
+function render(items, raw) {
+  const seen = new Set();
+  const out = [];
+  for (const i of items) {
+    const t = raw ? clean(i.t) : localize(clean(i.t));
+    if (seen.has(t)) continue;
+    seen.add(t);
+    out.push({ ...i, t, orig: i.t });
+  }
+  return out;
+}
+
 const poolCache = new Map();
 function pool(cat, quality) {
   const key = cat.id + '|' + quality;
@@ -87,9 +140,10 @@ function pool(cat, quality) {
 
 /** 部分洗牌 + 按内容去重，允许池里同一项有多份来表达权重 */
 function sample(arr, n, exclude = new Set()) {
-  const avail = arr.filter((x) => !exclude.has(x.t));
+  // 排除和去重都按「清洗后」的形态比对：调用方传回来的通常是它实际用掉的那条
+  const avail = arr.filter((x) => !exclude.has(x.t) && !exclude.has(localize(x.t)));
   if (!avail.length) return [];
-  const uniqCount = new Set(avail.map((x) => x.t)).size;
+  const uniqCount = new Set(avail.map((x) => localize(x.t))).size;
   const want = Math.min(n, uniqCount);
 
   const a = avail.slice();
@@ -100,11 +154,76 @@ function sample(arr, n, exclude = new Set()) {
     const tmp = a[i];
     a[i] = a[j];
     a[j] = tmp;
-    if (got.has(a[i].t)) continue;
-    got.add(a[i].t);
+    const key = localize(a[i].t);
+    if (got.has(key)) continue;
+    got.add(key);
     picked.push(a[i]);
   }
   return picked;
+}
+
+/* ------------------------------------------------------------ 多语言情绪词 */
+
+/**
+ * 中英之外的情绪词表（日 / 韩）。
+ *
+ * 为什么不塞进 data/：那份数据由 vendor 的上游仓库生成，加字段要连构建脚本和
+ * 一致性校验一起改；而这百来个词是「怎么问」而不是「有什么颜文字」，属于路由层
+ * 的知识，放在这里更合适，也不会污染数据校验。
+ */
+const I18N = {
+  happy: { ja: ['嬉しい', '楽しい', '幸せ', '笑う'], ko: ['행복', '기뻐', '즐거워', '웃음'] },
+  excited: { ja: ['興奮', 'わくわく', 'やったー'], ko: ['신나', '두근두근', '흥분'] },
+  love: { ja: ['好き', '大好き', '恋', '愛してる'], ko: ['사랑', '좋아해', '설레'] },
+  shy: { ja: ['恥ずかしい', '照れる', 'きゅん'], ko: ['부끄러', '수줍', '쑥스러'] },
+  sad: { ja: ['悲しい', '落ち込む', 'しょんぼり'], ko: ['슬퍼', '우울', '속상해'] },
+  cry: { ja: ['泣く', '涙', '泣きたい'], ko: ['울어', '눈물', '울고싶어'] },
+  angry: { ja: ['怒る', 'ムカつく', '腹立つ'], ko: ['화나', '짜증', '분노'] },
+  annoyed: { ja: ['うざい', 'めんどい', 'イライラ'], ko: ['귀찮아', '짜증나', '지겨워'] },
+  tired: { ja: ['疲れた', 'だるい', 'しんどい'], ko: ['피곤', '지쳐', '힘들어'] },
+  sleepy: { ja: ['眠い', 'ねむい', 'おやすみ'], ko: ['졸려', '잠와', '자고싶어'] },
+  dead: { ja: ['死んだ', '無理', '限界'], ko: ['죽었어', '사망', '한계'] },
+  confused: { ja: ['困惑', 'なんで', 'はてな'], ko: ['혼란', '뭐지', '이해못해'] },
+  panic: { ja: ['焦る', 'あせる', 'パニック'], ko: ['당황', '패닉', '멘붕'] },
+  surprise: { ja: ['びっくり', '驚いた', 'まじで'], ko: ['놀랐어', '깜짝', '헐'] },
+  scary: { ja: ['怖い', 'こわい', '恐怖'], ko: ['무서워', '공포', '으스스'] },
+  sick: { ja: ['具合悪い', '病気', '風邪'], ko: ['아파', '몸살', '병원'] },
+  cute: { ja: ['かわいい', '可愛い', '萌え'], ko: ['귀여워', '큐트', '러블리'] },
+  cat: { ja: ['ねこ', 'にゃん', '猫'], ko: ['고양이', '야옹', '냥이'] },
+  dog: { ja: ['いぬ', 'わんわん', '犬'], ko: ['강아지', '멍멍', '댕댕이'] },
+  animal: { ja: ['動物', 'うさぎ', 'くま'], ko: ['동물', '토끼', '곰'] },
+  eat: { ja: ['食べる', 'お腹すいた', 'おいしい'], ko: ['먹어', '배고파', '맛있어'] },
+  study: { ja: ['勉強', '仕事', '試験'], ko: ['공부', '야근', '시험'] },
+  music: { ja: ['音楽', '歌う', '歌'], ko: ['음악', '노래', '가수'] },
+  dance: { ja: ['ダンス', '踊る', 'おどる'], ko: ['춤', '댄스', '흔들어'] },
+  run: { ja: ['走る', '急げ', 'ダッシュ'], ko: ['달려', '뛰어', '서둘러'] },
+  hug: { ja: ['抱っこ', 'ぎゅっ', 'なぐさめ'], ko: ['안아줘', '포옹', '위로'] },
+  greeting: { ja: ['こんにちは', 'おはよう', 'やあ'], ko: ['안녕', '하이', '반가워'] },
+  thanks: { ja: ['ありがとう', 'ごめん', 'すみません'], ko: ['고마워', '미안', '감사'] },
+  praise: { ja: ['すごい', 'えらい', '上手'], ko: ['대단해', '잘했어', '칭찬'] },
+  cheer: { ja: ['がんばれ', 'ファイト', '応援'], ko: ['화이팅', '힘내', '응원'] },
+  refuse: { ja: ['だめ', 'いや', '無理'], ko: ['싫어', '안돼', '거절'] },
+  summer: { ja: ['夏', '暑い', '花火'], ko: ['여름', '더워', '불꽃'] },
+  winter: { ja: ['冬', '寒い', '雪'], ko: ['겨울', '추워', '눈'] },
+  festival: { ja: ['クリスマス', '誕生日', 'お祝い'], ko: ['크리스마스', '생일', '축제'] },
+  magic: { ja: ['魔法', 'キラキラ', '天使'], ko: ['마법', '반짝', '천사'] },
+  weird: { ja: ['変', 'おかしい', 'ホラー'], ko: ['이상해', '괴상', '웃겨'] },
+  chiikawa: { ja: ['ちいかわ'], ko: ['치이카와'] },
+  character: { ja: ['サンリオ', 'キャラクター', 'ディズニー'], ko: ['산리오', '캐릭터', '디즈니'] },
+};
+
+function i18nScore(c, q) {
+  const m = I18N[c.id];
+  if (!m) return 0;
+  let s = 0;
+  for (const list of [m.ja, m.ko]) {
+    for (const w of list || []) {
+      const wl = w.toLowerCase();
+      if (wl === q) s = Math.max(s, 88);
+      else if (q.includes(wl)) s = Math.max(s, wl.length >= 3 ? 70 : 62);
+    }
+  }
+  return s;
 }
 
 /* -------------------------------------------------------------- 情绪路由 */
@@ -139,6 +258,7 @@ function resolveMood(mood) {
       else if (q.length >= 2 && q.includes(al)) score = Math.max(score, 55);
       else if (al.length >= 3 && al.includes(q)) score = Math.max(score, 55);
     }
+    score = Math.max(score, i18nScore(c, q));
     if (score > 0) hits.push({ cat: c, score });
   }
 
@@ -155,7 +275,7 @@ function toolListCategories() {
   return lines.join('\n');
 }
 
-function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }) {
+function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [], raw = false }) {
   const n = Math.min(Math.max(Number(count) || 5, 1), 10);
   const ex = new Set((exclude || []).map(String));
 
@@ -171,12 +291,13 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }
   if (!route.length) {
     const all = CATS.filter((c) => c.id !== 'weird');
     const picked = sample(all.flatMap((c) => pool(c, quality)).slice(0, 3000), n, ex);
+    const shown = render(picked, raw);
     return {
       text:
         `没看懂 "${mood}" 想表达什么情绪，先随手给几条：\n` +
-        picked.map((i) => `· ${clean(i.t)}`).join('\n') +
+        shown.map((i) => `· ${i.t}`).join('\n') +
         `\n\n（可以用 list_categories 看全部分类，或换个更常见的情绪词）`,
-      data: { matched: null, items: picked.map((i) => i.t) },
+      data: { matched: null, items: shown.map((i) => i.t) },
     };
   }
 
@@ -187,18 +308,19 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }
     for (let k = 0; k < times; k++) weighted.push(...pool(r.cat, quality));
   });
   const picked = sample(weighted, n, ex);
+  const shown = render(picked, raw);
 
   const label = route.map((r) => `${r.cat.zh}(${r.cat.id})`).join(' / ');
   return {
     text:
-      `${label} ｜ 挑出 ${picked.length} 条${quality === 'any' ? '' : `（${quality} 档）`}\n` +
-      picked.map((i) => `· ${clean(i.t)}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
+      `${label} ｜ 挑出 ${shown.length} 条${quality === 'any' ? '' : `（${quality} 档）`}\n` +
+      shown.map((i) => `· ${i.t}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
       `\n\n挑一条最贴当下语气的用，别全用上。`,
-    data: { matched: route.map((r) => ({ id: r.cat.id, zh: r.cat.zh, score: r.score })), items: picked.map((i) => i.t) },
+    data: { matched: route.map((r) => ({ id: r.cat.id, zh: r.cat.zh, score: r.score })), items: shown.map((i) => i.t) },
   };
 }
 
-function toolSearch({ query, count = 8, quality = 'clean' }) {
+function toolSearch({ query, count = 8, quality = 'clean', raw = false }) {
   const q = String(query || '').trim();
   if (!q) return { text: '请给个关键词', isError: true };
   const n = Math.min(Math.max(Number(count) || 8, 1), 20);
@@ -228,16 +350,16 @@ function toolSearch({ query, count = 8, quality = 'clean' }) {
   }
   if (!found.length) return { text: `没搜到和 "${q}" 相关的颜文字，换个词试试？` };
 
-  const picked = found.slice(0, n);
+  const shown = render(found.slice(0, n * 2), raw).slice(0, n);
   return {
     text:
-      `「${q}」相关 ${found.length}${found.length > n ? '+' : ''} 条，取前 ${picked.length}：\n` +
-      picked.map((i) => `· ${clean(i.t)}   (${i.from})`).join('\n'),
-    data: { query: q, items: picked.map((i) => i.t) },
+      `「${q}」相关 ${found.length}${found.length > n ? '+' : ''} 条，取前 ${shown.length}：\n` +
+      shown.map((i) => `· ${i.t}   (${i.from})`).join('\n'),
+    data: { query: q, items: shown.map((i) => i.t) },
   };
 }
 
-function toolDecorate({ text, count = 3, quality = 'clean' }) {
+function toolDecorate({ text, count = 3, quality = 'clean', raw = false }) {
   const src = String(text || '').trim();
   if (!src) return { text: '给我一句话', isError: true };
   const n = Math.min(Math.max(Number(count) || 3, 1), 6);
@@ -270,19 +392,19 @@ function toolDecorate({ text, count = 3, quality = 'clean' }) {
 
   // 信号不够就不硬猜——早期版本会把「加班回家一个人」配成「加油」，语义直接反了
   if (!ranked.length || topScore < 3) {
-    const generic = sample(pool(BY_ID.get('greeting'), quality), n);
+    const generic = render(sample(pool(BY_ID.get('greeting'), quality), n), raw);
     return {
       text:
         `这句话没读到明确的情绪信号，就不硬猜了。\n\n几条通用款（放哪都不算出错）：\n` +
-        generic.map((i) => `· ${clean(i.t)}`).join('\n') +
+        generic.map((i) => `· ${i.t}`).join('\n') +
         `\n\n想要更贴的话，直接用 pick_kaomoji 说心情，比如「有点累」「被夸了有点飘」「想撒娇」。`,
       data: { mood: null, items: generic.map((i) => i.t) },
     };
   }
 
   const best = BY_ID.get(ranked[0][0]);
-  const picked = sample(pool(best, quality), n);
-  const tail = picked[0]?.t ? ` ${clean(picked[0].t)}` : '';
+  const picked = render(sample(pool(best, quality), n), raw);
+  const tail = picked[0]?.t ? ` ${picked[0].t}` : '';
   const second = ranked[1] && BY_ID.get(ranked[1][0]);
 
   return {
@@ -290,7 +412,7 @@ function toolDecorate({ text, count = 3, quality = 'clean' }) {
       `判断情绪：${best.zh}（${best.id}）\n` +
       `加料示例：${src}${tail}\n\n` +
       `备选 ${picked.length} 条：\n` +
-      picked.map((i) => `· ${clean(i.t)}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
+      picked.map((i) => `· ${i.t}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
       (second && ranked[1][1] >= 3 ? `\n\n也像：${second.zh}（${second.id}）` : ''),
     data: { mood: { id: best.id, zh: best.zh }, decorated: src + tail, items: picked.map((i) => i.t) },
   };
@@ -302,13 +424,14 @@ export const TOOLS = [
   {
     name: 'pick_kaomoji',
     description:
-      '按情绪或场景挑选颜文字。心情、感受、场景都能描述，中英文皆可，比如「开心」「有点难过」「被夸了不好意思」「困得要死」「想撒娇」「猫」。' +
+      '按情绪或场景挑选颜文字。心情、感受、场景都能描述，中/英/日/韩皆可，比如「开心」「有点难过」「被夸了不好意思」「困得要死」「想撒娇」「猫」。' +
       '返回若干条候选和特征标签（heart=带爱心, crying=在哭, sparkle=闪亮, animal=小动物…）。' +
-      '聊天里情绪合适时，可以主动挑一条贴到句尾——但一条就够，别堆。',
+      '聊天里情绪合适时，可以主动挑一条贴到句尾——但一条就够，别堆。' +
+      ' / Pick kaomoji by mood or scene, in Chinese, English, Japanese or Korean. Returns candidates with feature tags; append ONE to the end of a message when the mood fits.',
     inputSchema: {
       type: 'object',
       properties: {
-        mood: { type: 'string', description: '情绪或场景的自然语言描述，如「有点累但还行」「被夸了很开心」' },
+        mood: { type: 'string', description: '情绪或场景的自然语言描述，如「有点累但还行」「被夸了很开心」 / mood or scene in plain words' },
         count: { type: 'integer', description: '要几条，1-10，默认 5', minimum: 1, maximum: 10, default: 5 },
         quality: {
           type: 'string',
@@ -318,39 +441,42 @@ export const TOOLS = [
         },
         category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love）' },
         exclude: { type: 'array', items: { type: 'string' }, description: '已经用过的颜文字，传进来避免重复' },
+        raw: { type: 'boolean', description: '保留原文（含日文拟声词）。默认清洗成纯符号，任何语言下都通用', default: false },
       },
       required: ['mood'],
     },
   },
   {
     name: 'search_kaomoji',
-    description: '按关键词搜颜文字。既能搜语义（「猫」「爱心」「下雨」），也能搜符号特征（「♡」「星星」）。',
+    description: '按关键词搜颜文字。既能搜语义（「猫」「爱心」「下雨」），也能搜符号特征（「♡」「星星」）。 / Search kaomoji by keyword, semantics or symbol.',
     inputSchema: {
       type: 'object',
       properties: {
         query: { type: 'string', description: '关键词或符号' },
         count: { type: 'integer', description: '要几条，1-20，默认 8', minimum: 1, maximum: 20, default: 8 },
         quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
+        raw: { type: 'boolean', description: '保留原文（含日文拟声词）', default: false },
       },
       required: ['query'],
     },
   },
   {
     name: 'decorate',
-    description: '把一句话丢进来，服务端自己判断情绪并配好颜文字，直接返回「原句 + 颜文字」的成品。',
+    description: '把一句话丢进来，服务端自己判断情绪并配好颜文字，直接返回「原句 + 颜文字」的成品。 / Pass a sentence, get it back with a matching kaomoji appended.',
     inputSchema: {
       type: 'object',
       properties: {
         text: { type: 'string', description: '要配颜文字的原句' },
         count: { type: 'integer', description: '备选几条，1-6，默认 3', minimum: 1, maximum: 6, default: 3 },
         quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
+        raw: { type: 'boolean', description: '保留原文（含日文拟声词）', default: false },
       },
       required: ['text'],
     },
   },
   {
     name: 'list_categories',
-    description: '列出全部情绪分类（id + 中文名 + 条数 + 示例）。想知道这个库有什么时用。',
+    description: '列出全部情绪分类（id + 中文名 + 条数 + 示例）。想知道这个库有什么时用。 / List all emotion categories.',
     inputSchema: { type: 'object', properties: {} },
   },
 ];

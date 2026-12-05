@@ -1,5 +1,7 @@
 # kaomoji-picker-mcp
 
+**中文** · [English](README.en.md)
+
 <p align="center">
 [![npm version](https://img.shields.io/npm/v/kaomoji-picker-mcp.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/kaomoji-picker-mcp) [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
 
@@ -59,19 +61,25 @@ AI 本来就会读情绪，缺的只是一个仓库——能听懂「被夸了�
 
 ```
 「开心」          → 开心(happy)
-                    (っ ᵔ◡ᵔ)っ    ´ ᯅ ` ✩♡     (^m^)ｸｽｯ♪
+                    (_´ω｀_)    (˙˘˙*)    ( ˘ᵕ˘ )    (*ˊᗜˋ*)
 
 「被夸了有点不好意思」 → 害羞(shy)
-                    テヘ(//ω照♥    ☆～(´>ω∂｀)ﾃﾍﾍﾟﾛ    (´>ω∂`)
+                    (ゝω・´★)    ლ(╹◡╹ლ)    ლ(>ω<ლ)    ԅ(♡﹏♡ԅ)
 
 「困得要死」        → 困(sleepy)
-                    Zz(´-ω-`*)    ( ᵕᴗᵕ )*･☪︎ おやすみ    (●ＵωU)
+                    (´･ωゞ)    (｡σω-｡).◦*    zzz( ˘ω˘ )
 
 「我要生气了」       → 生气(angry)
-                    ヾ(°∇°*)ゞｶﾞｵｰ!    (－ε－)むぅ    (｀･ω･´)
+                    ∵ゞ(≧ε≦ｏ)    ヾ(°ω｡ヽ≡ﾉ°ω｡)ノ    (,,`・ω・´,,)！
 
 「猫」             → 猫(cat)
-                    (=^・ω・^=)    ฅ^._.^ฅ    (^≗ω≗^)
+                    ฅ(＾・ω・＾ฅ)    ꒰( ∗•ω•∗ )꒱    (≡･ᴥ･≡)
+
+「i feel tired」   → 累(tired)
+                    (；´д｀)    (´･ω･`)    _(:3 」∠)_
+
+「너무 피곤해」      → 累(tired)
+                    (´-ω-`)    _(┐「ε:)_
 ```
 
 `decorate` 更省事，丢一整句进去：
@@ -79,9 +87,34 @@ AI 本来就会读情绪，缺的只是一个仓库——能听懂「被夸了�
 ```
 decorate("今天被夸了有点飘嘿嘿")
 → 判断情绪：开心（happy）
-   加料示例：今天被夸了有点飘嘿嘿 ꉂꉂ(⁰▿⁰)ｱﾊﾊ
+   加料示例：今天被夸了有点飘嘿嘿 ꉂꉂ(⁰▿⁰)
    也像：害羞（shy）
 ```
+
+## 中英日韩都能问，出来的颜文字全世界都看得懂
+
+两件事是分开做的：
+
+**① 问法不限语言。** `mood` 写「开心」、`happy`、`嬉しい`、`행복` 都路由到同一个分类，韩语日语各有一百多个常用情绪词，不是拿翻译硬凑的。
+
+**② 出来的颜文字默认不带日文。** 上游数据里 58.7% 的条目夹着日文拟声词（`(´-ω-`)シンドイ…`、`(*´ω`*)ｽﾘ`），在中文或英文对话里像乱入。现在默认清洗：删掉「词」，留下「画」。
+
+判断依据不是长度，而是这个字是不是用来画五官和手脚的。`ﾟ ・ ﾉ っ ヾ ヽ 人` 这些是汗珠、眼睛、手臂、腿，动了人就散架；而 `むり`、`ｽﾘ`、`無理`、`ﾜｸﾜｸ` 这种一眼是字的，整段去掉。
+
+```
+(´-ω-`)シンドイ…        → (´-ω-`)…
+(*´ω`*)ｽﾘ              → (*´ω`*)
+ε=ε=(ﾉ≧ω≦)ﾉﾜｰ         → ε=ε=(ﾉ≧ω≦)
+ありが㌧✿(人•ᴗ•✿)      → ✿(人•ᴗ•✿)
+(×ω×)むり…             → (×ω×)…
+(ﾟヮﾟ)                 → (ﾟヮﾟ)   ← 删完会变空括号，自动退回原文
+```
+
+宁可留一点日文，也不要散架——全库跑下来 99.6% 能安全清洗，剩下 0.4% 的「眼睛类」自动保持原样。
+
+想要日文原味（日语用户、或者就喜欢 `ﾖｼﾖｼ` 那个味儿）就传 `raw: true`，一个字节都不动。
+
+> 为什么不「翻译」成用户的语言：`ｷｭﾝ` 是心动的声音、`ｽﾘｽﾘ` 是蹭的声音，机翻会变成 `*sound of heart*` 这种鬼东西。符号本身是国际语言，删干净比硬翻好看。
 
 ## 怎么用
 
@@ -210,7 +243,7 @@ HTTP 模式同时支持两种传输：`POST /mcp`（Streamable HTTP）和 `GET /
 
 | 工具 | 干什么 |
 |---|---|
-| `pick_kaomoji` | 核心。描述心情/场景，取候选。支持指定分类、要几条、避重 |
+| `pick_kaomoji` | 核心。描述心情/场景，取候选。支持指定分类、要几条、避重、`raw` 保留日文原味 |
 | `decorate` | 丢一整句话进去，服务端判情绪 + 配好成品 |
 | `search_kaomoji` | 按关键词或符号搜（「猫」「♡」「星星」） |
 | `list_categories` | 列出 38 个分类的家底 |
@@ -218,7 +251,8 @@ HTTP 模式同时支持两种传输：`POST /mcp`（Streamable HTTP）和 `GET /
 ```
 pick_kaomoji(mood: "被夸了不好意思", count: 3)
 pick_kaomoji(mood: "", category: "cat", quality: "any")
-pick_kaomoji(mood: "开心", exclude: ["(^m^)ｸｽｯ♪"])   // 避开上一轮用过的
+pick_kaomoji(mood: "开心", exclude: ["(^m^)"])       // 避开上一轮用过的
+pick_kaomoji(mood: "疲れた", raw: true)              // 日语问、保留日文原味
 decorate(text: "终于考完啦！！")
 search_kaomoji(query: "♡")
 ```
@@ -280,7 +314,7 @@ Cloudflare 想省掉装 wrangler 的话：`npm run build` 会生成 `dist/worker
 ```bash
 npm run build   # vendor/kaomoji.json → src/data.b64.mjs（+ dist/worker.js）
 npm run check   # 验证提交的内联数据能由 vendor/ 完全重建
-npm test        # 44 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公共实例六条线
+npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公共实例六条线
 ```
 
 `src/` 分层：

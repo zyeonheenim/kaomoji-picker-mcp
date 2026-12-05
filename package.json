@@ -13,6 +13,7 @@
     "!src/data.sync.mjs",
     "SKILL.md",
     "README.md",
+    "README.en.md",
     "LICENSE",
     "NOTICE"
   ],

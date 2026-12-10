@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zyeonheenim/kaomoji-picker",
+  "title": "Kaomoji Picker",
+  "description": "Kaomoji picker MCP: 23,670 kaomoji in 44 categories, zero dependencies.",
+  "version": "1.0.1",
+  "websiteUrl": "https://kaomoji.zyeonheenim.stream",
+  "repository": {
+    "url": "https://github.com/zyeonheenim/kaomoji-picker-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "kaomoji-picker-mcp",
+      "version": "1.0.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://kaomoji.zyeonheenim.stream/mcp"
+    }
+  ]
+}

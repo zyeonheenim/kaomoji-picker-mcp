@@ -1,0 +1,16 @@
+# 自建版部署配置（Cloudflare Worker）
+#
+# 用法：wrangler deploy
+# 公共实例的配置在 wrangler.public.toml（入口不同、绑了域名），两者别混用。
+name = "kaomoji-mcp"
+main = "src/worker.mjs"
+compatibility_date = "2026-11-01"
+
+# 自定义域：workers.dev 在国内不通，绑自己的域名更稳。
+# 自建时把下面换成你自己的域名再取消注释；公共实例已占用 kaomoji.zyeonheenim.stream。
+# [[routes]]
+# pattern = "kaomoji.example.com"
+# custom_domain = true
+
+[observability]
+enabled = true

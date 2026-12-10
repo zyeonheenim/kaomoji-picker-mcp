@@ -1,0 +1,17 @@
+node_modules/
+
+# 构建中间产物：由 vendor/ + scripts/ 完全可重建，不入库
+data/
+dist/
+.wrangler/
+
+# 本地配置与敏感数据
+.env
+.env.*
+wrangler.toml.bak
+.workbuddy/
+.tools/
+scripts/export-traffic.mjs
+
+*.log
+.DS_Store

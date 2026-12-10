@@ -1,0 +1,51 @@
+{
+  "name": "kaomoji-picker-mcp",
+  "version": "1.0.1",
+  "description": "MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categories. 按情绪挑颜文字的 MCP 服务器。",
+  "mcpName": "io.github.zyeonheenim/kaomoji-picker",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "kaomoji-picker-mcp": "src/index.mjs"
+  },
+  "files": [
+    "src/*.mjs",
+    "!src/data.sync.mjs",
+    "SKILL.md",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build-data.mjs && node scripts/bundle.mjs",
+    "check": "node scripts/build-data.mjs --check",
+    "test": "node test/test.mjs",
+    "start": "node src/index.mjs",
+    "http": "node src/index.mjs --http",
+    "deploy": "wrangler deploy",
+    "deploy:public": "wrangler deploy -c wrangler.public.toml"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "kaomoji",
+    "emoticon",
+    "emoji",
+    "ai",
+    "claude",
+    "chat"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyeonheenim/kaomoji-picker-mcp.git"
+  },
+  "homepage": "https://github.com/zyeonheenim/kaomoji-picker-mcp",
+  "bugs": {
+    "url": "https://github.com/zyeonheenim/kaomoji-picker-mcp/issues"
+  }
+}

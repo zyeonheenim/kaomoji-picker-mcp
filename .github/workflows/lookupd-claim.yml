@@ -1,0 +1,29 @@
+name: Verify lookupd claim
+
+on:
+  workflow_dispatch:
+    inputs:
+      order_token:
+        description: "Lookupd order token (from the claim page URL)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify claim with OIDC token
+        env:
+          ORDER_TOKEN: ${{ inputs.order_token }}
+        run: |
+          set -euo pipefail
+          AUDIENCE="https://lookupd.com/v1/registrations/16a8e946-eb31-4dcd-9a1b-1277f5a14305"
+          ID_TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUDIENCE}" | jq -r .value)
+          if [ -z "$ID_TOKEN" ] || [ "$ID_TOKEN" = "null" ]; then echo "Failed to obtain OIDC token"; exit 1; fi
+          echo "OIDC token obtained (length ${#ID_TOKEN})"
+          RESPONSE=$(curl -sS -X POST "https://api.lookupd.com/v1/registrations/16a8e946-eb31-4dcd-9a1b-1277f5a14305/verify" -H "authorization: Bearer $ORDER_TOKEN" -H "content-type: application/json" -d "$(jq -n --arg token "$ID_TOKEN" '{method:"github-oidc", token:$token}')")
+          echo "$RESPONSE"

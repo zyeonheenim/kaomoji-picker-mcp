@@ -42,6 +42,9 @@ An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categori
 <p align="center">
   <b>点 Vercel 按钮会自动把仓库克隆到你自己的 GitHub 账号（等于 fork），再建站</b><br>
   <sub>两分钟拿到 <code>https://你的项目.vercel.app/mcp</code>。不买域名、不付钱，花的是你自己的免费额度。</sub>
+
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/zyeonheenim/kaomoji-picker-mcp)](https://m8ven.ai/mcp/zyeonheenim/kaomoji-picker-mcp?s=readme)
 </p>
 
 > **💡想用自己手动 fork 的那份？** Vercel → Add New → Project → Import 你 fork 的仓库，一样跑。

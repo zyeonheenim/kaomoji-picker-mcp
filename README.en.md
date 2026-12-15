@@ -268,7 +268,7 @@ The platform-agnostic layer is the point: `core.mjs` imports nothing from `node:
 
 | Project | What it is |
 |---|---|
-| [**kawaiiii Kaomoji**](https://kawaiiiikaomoji.pages.dev) | A kaomoji mini-site for humans (PWA): 6 daily randomized color frames, floating kaomoji & dot-art animals, 565 days of daily copy — installable to your home screen 📱 |
+| [**kawaiiii Kaomoji**](https://kawaiiiikaomoji.pages.dev) | 人类也用多样化的颜文字和小机交流感情吧！ |
 
 ## License
 

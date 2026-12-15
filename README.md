@@ -369,7 +369,7 @@ npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 
 | 项目 | 说明 |
 |---|---|
-| [**kawaiiii 颜文字**](https://kawaiiiikaomoji.pages.dev) | 给人类用的颜文字小站（PWA）：6 款每日随机配色底图、会浮动的颜文字与点阵小动物、565 天专属每日文案，可添加到主屏幕离线使用 📱 |
+| [**kawaiiii 颜文字**](https://kawaiiiikaomoji.pages.dev) | 人类也用多样化的颜文字和小机交流感情吧！ |
 
 ## 许可
 

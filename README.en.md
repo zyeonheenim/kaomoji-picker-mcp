@@ -264,6 +264,12 @@ The platform-agnostic layer is the point: `core.mjs` imports nothing from `node:
 
 `src/data.sync.mjs` is the uncompressed twin used by the public instance: Cloudflare forbids async I/O at module scope, so `DecompressionStream` is out and a synchronous `JSON.parse` literal is in. It is **not published to npm** (excluded via `package.json#files`), it only affects repo size.
 
+## 🌸 More kaomoji projects by the author
+
+| Project | What it is |
+|---|---|
+| [**kawaiiii Kaomoji**](https://kawaiiiikaomoji.pages.dev) | A kaomoji mini-site for humans (PWA): 6 daily randomized color frames, floating kaomoji & dot-art animals, 565 days of daily copy — installable to your home screen 📱 |
+
 ## License
 
 Code is MIT. The main kaomoji data comes from [kaomoji-collection](https://www.kaomojiya.org) (MIT, 41,596 entries / 535 categories), mapped into 38 Chinese-labelled emotion categories by `scripts/build-data.mjs`. The raw snapshot lives in `vendor/` and the whole pipeline is reproducible. A further 1,306 animal entries are included; their source and rights note is in [NOTICE](NOTICE).

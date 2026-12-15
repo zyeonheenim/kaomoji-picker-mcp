@@ -365,6 +365,12 @@ npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 一句话：**根目录看着杂，但大半是平台钉死的位置，挪了就用不了。**
 </details>
 
+## 🌸 作者的其他颜文字项目
+
+| 项目 | 说明 |
+|---|---|
+| [**kawaiiii 颜文字**](https://kawaiiiikaomoji.pages.dev) | 给人类用的颜文字小站（PWA）：6 款每日随机配色底图、会浮动的颜文字与点阵小动物、565 天专属每日文案，可添加到主屏幕离线使用 📱 |
+
 ## 许可
 
 代码 MIT。主体颜文字数据来自 [kaomoji-collection](https://www.kaomojiya.org)（MIT，41,596 条 / 535 个分类），经 `scripts/build-data.mjs` 映射为 38 个中文情绪分类。原始快照在 `vendor/`，完整处理步骤公开，可复现。另有 1,306 条动物补充数据，来源与权利说明见 [NOTICE](NOTICE)。

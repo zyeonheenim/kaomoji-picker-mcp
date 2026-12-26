@@ -427,7 +427,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        mood: { type: 'string', description: '情绪或场景的自然语言描述，如「有点累但还行」「被夸了很开心」 / mood or scene in plain words' },
+        mood: { type: 'string', description: '情绪或场景的自然语言描述，中/英/日/韩皆可，如「有点累但还行」「被夸了很开心」「happy」「嬉しい」「행복」 / mood or scene in plain words (Chinese, English, Japanese or Korean)' },
         count: { type: 'integer', description: '要几条，1-10，默认 5', minimum: 1, maximum: 10, default: 5 },
         quality: {
           type: 'string',
@@ -435,10 +435,16 @@ export const TOOLS = [
           description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部',
           default: 'clean',
         },
-        category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love）' },
-        exclude: { type: 'array', items: { type: 'string' }, description: '已经用过的颜文字，传进来避免重复' },
+        category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love），可用 list_categories 查全部 44 个分类；给了 category 就忽略 mood 的路由 / category id from list_categories; overrides mood routing' },
+        exclude: { type: 'array', items: { type: 'string' }, description: '已经用过的颜文字，传进来避免重复 / kaomoji already used, to avoid repeats' },
       },
       required: ['mood'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
     },
   },
   {
@@ -447,11 +453,17 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '关键词或符号' },
+        query: { type: 'string', description: '关键词或符号，中/英/日/韩语义（如「猫」「爱心」「cat」）或符号特征（如「♡」「星星」）/ keyword or symbol, semantic or literal' },
         count: { type: 'integer', description: '要几条，1-20，默认 8', minimum: 1, maximum: 20, default: 8 },
-        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
+        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部', default: 'clean' },
       },
       required: ['query'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -460,17 +472,29 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: '要配颜文字的原句' },
+        text: { type: 'string', description: '要配颜文字的原句，中文效果最好，服务端按语气词和关键词判断情绪 / the sentence to decorate; Chinese works best' },
         count: { type: 'integer', description: '备选几条，1-6，默认 3', minimum: 1, maximum: 6, default: 3 },
-        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], default: 'clean' },
+        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部', default: 'clean' },
       },
       required: ['text'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
     },
   },
   {
     name: 'list_categories',
-    description: '列出全部情绪分类（id + 中文名 + 条数 + 示例）。想知道这个库有什么时用。 / List all emotion categories.',
+    description: '列出全部 44 个分类（情绪、场景和动物；id + 中文名 + 条数 + 示例）。想知道这个库有什么、或要拿 category id 时用。 / List all 44 categories (emotions, scenes, animals) with ids, counts and samples.',
     inputSchema: { type: 'object', properties: {} },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
 ];
 

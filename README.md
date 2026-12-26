@@ -255,7 +255,7 @@ HTTP 模式同时支持两种传输：`POST /mcp`（Streamable HTTP）和 `GET /
 
 其他平台也行：Railway / Zeabur / Fly.io 直接识别 `Dockerfile`；Cloudflare Workers 用 `wrangler deploy`（仓库里有 `wrangler.toml`），或者把 `dist/worker.js` 单文件粘进后台。
 
-## 四个工具
+## Tools（四个工具）
 
 | 工具 | 干什么 |
 |---|---|

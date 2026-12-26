@@ -10,7 +10,7 @@
 import { loadData } from './data.mjs';
 import { ANIMAL_DATA, ANIMAL_META, CHIIKAWA_ALIASES } from './animals.mjs';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 export const SERVER = { name: 'kaomoji-picker', version: VERSION };
 
 /**
@@ -266,7 +266,7 @@ function resolveMood(mood) {
 /* -------------------------------------------------------------- 工具实现 */
 
 function toolListCategories() {
-  const lines = [`${CATS.length} 个情绪分类 / ${DATA.total} 条颜文字`, '格式：id · 中文名 · 条数 · 示例', ''];
+  const lines = [`${CATS.length} 个情绪分类 / ${STATS.total} 条颜文字`, '格式：id · 中文名 · 条数 · 示例', ''];
   for (const c of CATS) lines.push(`${c.id} · ${c.zh} · ${c.items.length} · ${clean(c.sample)}`);
   return lines.join('\n');
 }
@@ -630,7 +630,7 @@ li{margin:4px 0;color:#444}h1{font-size:22px;margin-bottom:4px}.ok{color:#2a9d5c
 pre{background:#f7f6f3;padding:12px;border-radius:8px;overflow-x:auto;font-size:12px;line-height:1.6}
 a{color:#0b6bcb}</style>
 <h1>kaomoji-picker-mcp <span class="ok">● 运行中</span></h1>
-<p>${DATA.total} 条颜文字，分 ${CATS.length} 个情绪分类。给 AI 一个「按心情挑颜文字」的能力。</p>
+<p>${STATS.total} 条颜文字，分 ${CATS.length} 个情绪分类。给 AI 一个「按心情挑颜文字」的能力。</p>
 <p>MCP 端点：<code>POST /mcp</code>（Streamable HTTP）</p>
 <h3>接进客户端</h3>
 <p>Claude / Cursor / Kelivo / Cherry Studio 里添加远程 MCP，填这个地址：</p>

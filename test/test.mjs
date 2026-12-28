@@ -273,7 +273,7 @@ await t('OPTIONS 预检与 404 兜底', async () => {
 
 console.log('\n令牌保护');
 
-const SECRET = 'test-secret-1234567890';
+const SECRET = 'dummy';
 const withToken = async (p, init, token = SECRET) => {
   const res = await worker.fetch(new Request('https://kaomoji.test' + p, init), { MCP_TOKEN: token }, {});
   return { status: res.status, headers: res.headers, body: await res.text() };
@@ -377,20 +377,20 @@ await t('Vercel 上设 MCP_TOKEN 真能生效（env 要显式传进 worker）', 
   // 这条守着一个踩过的坑：适配层曾经只传 ENDPOINT_HINT，process.env.MCP_TOKEN 到不了
   // worker 的 env，于是环境变量设了也等于没设，实例依然是公开的。
   const prev = process.env.MCP_TOKEN;
-  process.env.MCP_TOKEN = 'vercel-secret-abc';
+  process.env.MCP_TOKEN = 'dummy';
   try {
     const denied = await callNode({ body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) });
     assert.equal(denied.status, 401, '没带令牌应被拒');
 
     const ok = await callNode({
-      path: '/mcp?token=vercel-secret-abc',
+      path: '/mcp?token=dummy',
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
     });
     assert.equal(ok.status, 200, '带 ?token= 应放行');
 
     const viaHeader = await callNode({
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
-      headers: { authorization: 'Bearer vercel-secret-abc' },
+      headers: { authorization: 'Bearer dummy' },
     });
     assert.equal(viaHeader.status, 200, '带 Authorization 头应放行');
   } finally {

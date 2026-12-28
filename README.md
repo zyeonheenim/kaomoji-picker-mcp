@@ -195,7 +195,7 @@ Render 部署完 → https://<你的服务>.onrender.com/mcp
 **1. 生成一个随机串**
 
 ```bash
-openssl rand -hex 16      # → 例如 3f9c...（32 位十六进制，别用生日和 123456）
+openssl rand -hex 16      # 生成 32 位随机十六进制串，别用生日和 123456
 ```
 
 **2. 在平台加环境变量 `MCP_TOKEN`**

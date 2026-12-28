@@ -4,7 +4,7 @@
  *
  * 数据源基于 kaomoji-collection（MIT 许可，41,596 条 / 535 个分类）。
  * 上游分类名均为日文罗马字（如 yorokobu = 喜ぶ、nemui = 眠い），
- * 本脚本将其聚类并映射为语义清晰的中英双语情绪分��，并生成紧凑的 JSON 资产。
+ * 本脚本将其聚类并映射为语义清晰的中英双语情绪分类，并生成紧凑的 JSON 资产。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -442,21 +442,16 @@ if (CHECK) {
     process.exit(1);
   }
   const src = fs.readFileSync(inlinePath, 'utf8');
-  // 兼容两种形式：分片数组 .join('')（当前）与旧版单字符串
-  const arr = src.match(/export default (\[[\s\S]*?\])\.join\(''\);/);
-  const single = src.match(/export default ("(?:[^"\\]|\\.)*")/);
-  let b64;
-  try {
-    if (arr) b64 = JSON.parse(arr[1]).join('');
-    else if (single) b64 = JSON.parse(single[1]);
-    else throw new Error('找不到 export default 的 base64 数据');
-  } catch (e) {
-    console.error(`❌ ${inlinePath} 格式不对：${e.message}`);
+  // 同时兼容旧版单个字符串和新版分片数组。只解析数据字面量，不执行文件中的代码。
+  const m = src.match(/^export default (?:"([A-Za-z0-9+/=]+)"|(\[[\s\S]*?\])\.join\(''\));\s*$/m);
+  if (!m) {
+    console.error(`❌ ${inlinePath} 格式不对，应导出 base64 字符串或拼接后的分片数组`);
     process.exit(1);
   }
   let got;
   try {
-    got = zlib.gunzipSync(Buffer.from(b64, 'base64')).toString('utf8');
+    const encoded = m[1] ?? JSON.parse(m[2]).join('');
+    got = zlib.gunzipSync(Buffer.from(encoded, 'base64')).toString('utf8');
   } catch (e) {
     console.error(`❌ ${inlinePath} 解压失败：${e.message}`);
     process.exit(1);
@@ -495,18 +490,16 @@ if (CHECK) {
 } else {
   const gz = zlib.gzipSync(Buffer.from(json, 'utf8'), { level: 9 });
   const b64 = gz.toString('base64');
-  // 分片存放：避免生成超长单行高熵字符串，便于代码审阅与凭据扫描
-  const chunks = b64.match(/.{1,120}/g) ?? [];
+  // 分片避免一整行几十万个字符，方便代码托管平台显示和审阅。
+  const parts = b64.match(/.{1,120}/g);
   fs.writeFileSync(
     inlinePath,
-    '// 自动生成，勿手改。由 scripts/build-data.mjs 从 data/kaomoji.json 压缩而来。\n' +
-      '// 分片存放以方便审阅；运行时拼接后由 DecompressionStream 解压。\n' +
-      'export default [\n' +
-      chunks.map((c) => `  ${JSON.stringify(c)}`).join(',\n') +
-      "\n].join('');\n",
+    `// 自动生成，勿手改。由 scripts/build-data.mjs 从 data/kaomoji.json 压缩而来。\n` +
+      `// 分片存放以方便审阅；运行时拼接后由 DecompressionStream 解压。\n` +
+      `export default ${JSON.stringify(parts, null, 2)}.join('');\n`,
     'utf8'
   );
-  console.log(`   gzip ${(gz.length / 1024).toFixed(0)} KB → base64 ${(b64.length / 1024).toFixed(0)} KB / ${chunks.length} 片（内联用）`);
+  console.log(`   gzip ${(gz.length / 1024).toFixed(0)} KB → base64 ${(b64.length / 1024).toFixed(0)} KB（内联用）`);
 
   fs.writeFileSync(
     syncPath,

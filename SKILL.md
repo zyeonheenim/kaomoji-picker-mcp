@@ -63,7 +63,7 @@ description: 给 AI 的回复挑一个日式颜文字。当用户语气带情绪
 
 ## 6. English summary
 
-- **Only use what the server returns.** Never invent a kaomoji; 22,364 real entries beat your memory, and made-up ones often render as boxes.
+- **Only use what the server returns.** Never invent a kaomoji; 23,670 real entries beat your memory, and made-up ones often render as boxes.
 - **Whose mood is it?** Comforting a sad user is not the same as being sad. Match the reply, not the input.
 - **Keep the persona.** Do not turn a terse character into a sparkly one.
 - **One is enough.** Not two, not every line, not every turn.

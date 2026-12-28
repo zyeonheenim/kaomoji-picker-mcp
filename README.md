@@ -14,7 +14,13 @@
 
 An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categories, zero dependencies.
 
-<h3 align="center">👇 第一步：Fork 到自己账号（点一下，仓库就归你了）</h3>
+**先选一种用法：**
+
+- **桌面端直接用**：安装 Node.js 18 或更高版本，在 MCP 客户端里配置 `npx -y kaomoji-picker-mcp`。[查看配置](#怎么用)，不用 Fork 或部署。
+- **手机或平板**：客户端需要一个远程地址。用下方按钮部署自己的副本，再填入生成的 `/mcp` 地址。
+- **想改代码或测试本地版本**：下载源码，在项目根目录运行 `npm test`，再按[开发说明](#开发)验证数据和单文件版。
+
+<h3 align="center">想自己改代码？Fork 到自己的 GitHub 账号</h3>
 
 <p align="center">
   <a href="https://github.com/zyeonheenim/kaomoji-picker-mcp/fork">
@@ -27,7 +33,7 @@ An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categori
   <sub>代码完全自主掌控，随时按需增删分类或定制规则。</sub>
 </p>
 
-<h3 align="center">👇 第二步：手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里部署</h3>
+<h3 align="center">手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里部署</h3>
 
 <p align="center">
   <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzyeonheenim%2Fkaomoji-picker-mcp&project-name=kaomoji-picker-mcp&repository-name=kaomoji-picker-mcp">
@@ -40,7 +46,7 @@ An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categori
 </p>
 
 <p align="center">
-  <b>点 Vercel 按钮会自动把仓库克隆到你自己的 GitHub 账号（等于 fork），再建站</b><br>
+  <b>点 Vercel 按钮可在你自己的 GitHub 账号下创建副本并部署</b><br>
   <sub>两分钟拿到 <code>https://你的项目.vercel.app/mcp</code>。不买域名、不付钱，花的是你自己的免费额度。</sub>
 
 
@@ -112,9 +118,9 @@ AI 本来就会读情绪，缺的只是一个仓库——能听懂「被夸了�
 ```
 
 > 动物这部分数据整理自公开网络上的颜文字合集，颜文字是网络公共文化产物，本项目对其不作权利主张。
-> 详见 [NOTICE](NOTICE)。不需要的话按 NOTICE 里的三步移除即可。
+> 来源及相关说明见 [NOTICE](NOTICE)。
 >
-> 口径：全库 23,670 条 = kaomoji-collection 的 22,364 条 + 动物补充的 1,306 条。
+> 主库有 22,364 条、38 个分类。动物数据补充 1,306 条，其中熊、兔、猪、鸭、鸟、鱼是新增分类，猫、狗和吉伊卡哇沿用已有分类。合并后共 **23,670 条、44 个分类**。
 
 `decorate` 更省事，丢一整句进去：
 ```
@@ -146,7 +152,9 @@ decorate("今天被夸了有点飘嘿嘿")
 npx -y kaomoji-picker-mcp
 ```
 
-一行跑起来，直接从 GitHub 取代码，不经过 npm 仓库、不装全局包。Claude Desktop 的 `claude_desktop_config.json`：
+这条命令运行 npm 发布版，不需要全局安装。启动后它会等待客户端发消息，没有聊天界面是正常的。要试自己修改的源码，应在项目根目录运行 `node src/index.mjs`。
+
+Claude Desktop 的 `claude_desktop_config.json`：
 
 ```json
 {
@@ -272,17 +280,30 @@ decorate(text: "终于考完啦！！")
 search_kaomoji(query: "♡")
 ```
 
-## 为什么挑出来的不会糊
+### 参数怎么填
 
-两万多条里混着大量依赖特殊字体的条目——埃及圣书体、生僻组合符，发到微信里会显示成一排方框。所以每条都打了质量分：
+| 工具 | 默认条数 | 可请求范围 | 必填内容 |
+|---|---:|---:|---|
+| `pick_kaomoji` | 5 | 1–10 | `mood` 写心情；指定 `category` 时可传 `mood: ""` |
+| `search_kaomoji` | 8 | 1–20 | `query` 写关键词或符号 |
+| `decorate` | 3 | 1–6 | `text` 写要装饰的句子 |
+
+- `count` 建议传整数。服务端兼容数字字符串；小数去掉小数部分，再限制到表内范围。例如 `2.9` 取 2 条，`-1` 取 1 条。省略、传 `0` 或无法解析时用默认值。候选不够时不会用重复项补足。
+- 没指定分类时，空白心情会得到填写提示；心情非空但识别不出来时，仍返回通用候选，`matched` 为 `null`。空白或非字符串的 `query`、`text` 会得到错误提示。
+- `exclude` 只接受字符串数组，例如 `exclude: ["(^m^)"]`。会清除每项首尾空白、控制字符并去重；如果整个候选池都被排除，返回空数组。
+- `quality` 可选 `clean`、`fancy`、`clean+fancy` 或 `any`。省略或传入未知档位时用 `clean`。客户端可能会先按工具声明拒绝不符合格式的输入。
+
+## 怎么选不会显示成方框的颜文字
+
+两万多条里混着大量依赖特殊字体的条目——埃及圣书体、生僻组合符，发到微信里会显示成一排方框。主库的 22,364 条按以下三档计数；另加的 1,306 条动物颜文字标为 `clean`，不计入下表。
 
 | 档位 | 判定 | 条数 |
 |---|---|---|
-| `clean` | 结构简单、任何客户端都不糊（默认） | 14,185 |
+| `clean` | 结构简单，对字体要求较低（默认） | 14,185 |
 | `fancy` | 更花哨，依赖字体 | 3,670 |
 | `heavy` | 长或组合符多，容易糊 | 4,509 |
 
-默认只给 `clean`。想要好看的用 `fancy` 或 `clean+fancy`，`any` 全给。另外每个分类只从质量前 60% 里抽——长尾真的很难看。
+默认只选 `clean`。`fancy` 和 `clean+fancy` 都会同时纳入前两档；`any` 才会纳入 `heavy`。每个分类优先从排序靠前的 60% 中挑选；小分类尽量保留至少 20 条，少于 20 条则全部保留。
 
 ## 一个踩过的坑
 
@@ -327,10 +348,12 @@ Cloudflare 想省掉装 wrangler 的话：`npm run build` 会生成 `dist/worker
 [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml)
 
 ```bash
-npm run build   # vendor/kaomoji.json → src/data.b64.mjs（+ dist/worker.js）
-npm run check   # 验证提交的内联数据能由 vendor/ 完全重建
-npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公共实例六条线
+npm run check   # 先核对仓库里的压缩版、同步版数据，不要先构建覆盖它们
+npm test        # 验证核心参数、消息处理、首页、Worker、Vercel、stdio 与公共实例入口
+npm run build   # 重建两份内联数据，生成 dist/worker.js 并实际调用它挑选兔子颜文字
 ```
+
+以上步骤使用 Node.js 18+，无需安装依赖、调用在线服务或提供账号。`npm run check` 兼容旧的单字符串与新的分片格式，比较的是解压后的数据内容。`npm run build` 会在本地调用生成的 Worker，不会部署到线上。
 
 `src/` 分层：
 
@@ -338,6 +361,7 @@ npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 |---|---|
 | `core.mjs` | 数据派生、情绪路由、四个工具、JSON-RPC 分发。**平台无关**，只用 Web 标准 API |
 | `data.mjs` | 解压加载内联数据（`DecompressionStream`，Node 和边缘运行时通吃） |
+| `animals.mjs` | 动物补充数据、分类和别名；单文件版也会打包这份数据 |
 | `worker.mjs` | fetch handler 外壳：CF Worker、Vercel 都走这里 |
 | `worker-public.mjs` | 公共实例专用外壳：顶层同步注入数据 + isolate 级 IP 限流 |
 | `index.mjs` | Node 外壳：stdio + HTTP（含老式 SSE） |
@@ -379,11 +403,11 @@ npm test        # 49 项，覆盖核心 / Worker / 令牌 / Vercel / stdio / 公
 
 第三方署名的完整说明见 [NOTICE](NOTICE)。
 
-## ⭐ 用之前，先 Fork
+## ⭐ 想定制或独立部署？
 
-**第一步永远是 Fork**——点上面那个按钮，把仓库复制一份到你自己的账号。后面所有部署都发生在**你自己的**独立副本上，完全与上游解耦。
+要长期定制或独立部署，建议先 Fork 一份到自己的账号。只想在桌面用发布版，可以直接用 `npx`。
 
-| 你想怎么跑 | 从你的 fork 出发 |
+| 你的用途 | 操作 |
 |---|---|
 | 手机 / 平板 | Vercel → Add New → Project → Import 你 fork 的仓库（偷懒的话点上面的「一键部署」，Vercel 也会在你账号下自动建副本） |
 | 桌面 | `npx -y kaomoji-picker-mcp`（这条走 npm，不用 fork） |

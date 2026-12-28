@@ -19,6 +19,8 @@ Your model already understands feelings. What it lacks is a drawer to pull from 
 
 Stuffing 24k emoticons into context is not an option. So it works the other way round: **the AI describes the mood, the server answers with 3-5 candidates**, the AI appends one.
 
+**Start here:** [Run the published package on desktop or deploy for mobile](#quick-start). To try a local change, run `npm test` in the project root, then follow [Development](#development). No fork is required for desktop use.
+
 ## What it looks like
 
 ```
@@ -60,9 +62,9 @@ Animals aren't lumped into one "other" bucket — each has its own category:
 "chiikawa" → chiikawa   ( ՞˶ᵕ˶՞ )
 ```
 
-> The animal data is compiled from public kaomoji collections online. Kaomoji are internet folk culture and no copyright is claimed — see [NOTICE](NOTICE). To drop it, follow the three steps there.
+> The animal data is compiled from public kaomoji collections online. Kaomoji are internet folk culture and no copyright is claimed — see [NOTICE](NOTICE).
 >
-> 23,670 total = 22,364 from kaomoji-collection + 1,306 animal entries.
+> The main data has 22,364 entries in 38 categories. Another 1,306 entries add six categories (bear, rabbit, pig, duck, bird, fish) and expand cat, dog and chiikawa, for **23,670 entries in 44 categories**.
 
 Or hand it a whole sentence and let it judge:
 
@@ -94,6 +96,8 @@ Kaomoji come back verbatim. `(´-ω-`)シンドイ…` stays `(´-ω-`)シンド
 ```bash
 npx -y kaomoji-picker-mcp
 ```
+
+This starts the published npm package and waits for a client over stdio. To run your local changes instead, use `node src/index.mjs` in the project root.
 
 `claude_desktop_config.json`:
 
@@ -198,17 +202,30 @@ decorate(text: "finally finished the exam!!")
 search_kaomoji(query: "♡")
 ```
 
-## Why the results do not render as tofu
+### Input behavior
 
-A big chunk of any 22k kaomoji collection depends on exotic fonts — hieroglyphs, rare combining marks. Send those to WeChat or iMessage and you get a row of empty boxes. So every entry carries a quality tier:
+| Tool | Default count | Range | Input |
+|---|---:|---:|---|
+| `pick_kaomoji` | 5 | 1–10 | Describe a `mood`, or pass `mood: ""` with a specific `category` |
+| `search_kaomoji` | 8 | 1–20 | A keyword or symbol in `query` |
+| `decorate` | 3 | 1–6 | A sentence in `text` |
+
+- Send an integer for `count`. The server also accepts numeric strings, truncates fractions, then clamps to the range above. Missing, zero or invalid values use the default. It never repeats items to reach the requested count.
+- Without a category, a blank mood returns a prompt to fill it in. An unrecognized nonblank mood returns general candidates with `matched: null`. `query` and `text` must be nonblank strings.
+- `exclude` must be an array of strings. The server trims, cleans and deduplicates them. Excluding the entire pool returns an empty array.
+- `quality` accepts `clean`, `fancy`, `clean+fancy` or `any`. Unknown or omitted values use `clean`. Clients may reject inputs that do not match the schema before sending them.
+
+## Choosing a quality tier
+
+A big chunk of any 22k kaomoji collection depends on exotic fonts — hieroglyphs, rare combining marks. Send those to WeChat or iMessage and you get a row of empty boxes. The table covers the 22,364 main entries. The 1,306 additional animal entries are tagged `clean` and are not counted here:
 
 | Tier | Meaning | Count |
 |---|---|---|
-| `clean` | simple structure, renders anywhere (default) | 14,185 |
+| `clean` | simple structure, less font-dependent (default) | 14,185 |
 | `fancy` | fancier, font-dependent | 3,670 |
 | `heavy` | long or combining-heavy, likely to break | 4,509 |
 
-Default is `clean` only. Ask for `fancy`, `clean+fancy` or `any` if you want the showy ones. Each category also only samples from its top 60% by quality — the long tail is genuinely ugly.
+The default is `clean` only. Both `fancy` and `clean+fancy` include the first two tiers; `any` includes all three. Each category keeps the top 60% of eligible items, retaining at least 20 if available.
 
 ## `SKILL.md` — the manual written for the model
 
@@ -243,10 +260,12 @@ Same `core.mjs`, four shells. Switching platform means rewriting the entry point
 ## Development
 
 ```bash
-npm run build   # vendor/kaomoji.json → src/data.b64.mjs (+ dist/worker.js)
-npm run check   # verify the committed inline data rebuilds from vendor/ exactly
-npm test        # 49 assertions across core / worker / token / Vercel / stdio / public instance
+npm run check   # verify both committed data files before rebuilding
+npm test        # check tool inputs, messages, HTML, Worker, Vercel, stdio and the public entry point
+npm run build   # regenerate the data and exercise the bundled Worker with a rabbit request
 ```
+
+These checks run locally on Node.js 18+ without dependencies or a live deployment. The data check compares decompressed content and supports both single-string and chunked data files.
 
 `src/` layers:
 
@@ -254,6 +273,7 @@ npm test        # 49 assertions across core / worker / token / Vercel / stdio / 
 |---|---|
 | `core.mjs` | data derivation, mood routing, the four tools, JSON-RPC dispatch. **Platform agnostic**, Web standard APIs only |
 | `data.mjs` | decompresses the inline data (`DecompressionStream`, works in Node and edge runtimes) |
+| `animals.mjs` | additional animal data, categories and aliases, also included in the single-file build |
 | `worker.mjs` | fetch handler shell for CF Workers and Vercel |
 | `worker-public.mjs` | public-instance shell: synchronous data injection at module scope + per-isolate IP rate limit |
 | `index.mjs` | Node shell: stdio + HTTP (with legacy SSE) |
@@ -277,11 +297,11 @@ Code is MIT. The main kaomoji data comes from [kaomoji-collection](https://www.k
 
 Full third-party attribution in [NOTICE](NOTICE).
 
-## ⭐ Fork it before you use it
+## ⭐ Customizing or hosting your own copy
 
-**Step one is always a fork** — copy the repo into your own account. Every deployment path then runs on *your* independent copy, fully decoupled from the upstream repository.
+Fork the repository to customize the code or deploy from your own copy. Desktop users can run the npm package directly.
 
-| How you want to run it | Starting from your fork |
+| Use case | How to start |
 |---|---|
 | Phone / tablet | Vercel → Add New → Project → Import your fork (or use the one-click button, which clones into your account anyway) |
 | Desktop | `npx -y kaomoji-picker-mcp` (from npm, no fork needed) |

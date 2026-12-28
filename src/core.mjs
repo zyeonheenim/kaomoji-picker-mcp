@@ -99,6 +99,19 @@ export function installData(d) {
 
 export const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, '').trim();
 const QUALITY_RANK = { clean: 1, fancy: 2, heavy: 3 };
+const QUALITY_OPTIONS = Object.freeze(['clean', 'fancy', 'clean+fancy', 'any']);
+
+// 保留旧客户端传数字字符串或用 0 表示默认值的习惯，不把布尔值、数组转换成数量。
+function normalizeCount(value, fallback, max) {
+  const n = typeof value === 'string' ? Number(value) : value;
+  if (!Number.isFinite(n) || n === 0) return fallback;
+  return Math.min(max, Math.max(1, Math.trunc(n)));
+}
+
+// 先统一档位，再生成候选池缓存键和展示文案。
+function normalizeQuality(value) {
+  return QUALITY_OPTIONS.includes(value) ? value : 'clean';
+}
 
 /* ------------------------------------------------------------ 结果去重 */
 
@@ -135,7 +148,7 @@ function pool(cat, quality) {
 
 /** 部分洗牌 + 按内容去重，允许池里同一项有多份来表达权重 */
 function sample(arr, n, exclude = new Set()) {
-  const avail = arr.filter((x) => !exclude.has(x.t) && !exclude.has(clean(x.t)));
+  const avail = arr.filter((x) => !exclude.has(clean(x.t)));
   if (!avail.length) return [];
   const uniqCount = new Set(avail.map((x) => clean(x.t))).size;
   const want = Math.min(n, uniqCount);
@@ -271,16 +284,27 @@ function toolListCategories() {
   return lines.join('\n');
 }
 
-function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }) {
-  const n = Math.min(Math.max(Number(count) || 5, 1), 10);
-  const ex = new Set((exclude || []).map(String));
+function toolPick({ mood, count, quality, category = '', exclude = [] }) {
+  if (typeof category !== 'string') return { text: 'category 应是分类 id 字符串', isError: true };
+  category = category.trim();
+  if (!category && (typeof mood !== 'string' || !mood.trim())) {
+    return { text: '请填写心情 mood，或指定分类 category。', isError: true };
+  }
+  if (!Array.isArray(exclude) || !exclude.every((item) => typeof item === 'string')) {
+    return { text: 'exclude 应是已用颜文字的字符串数组。', isError: true };
+  }
+  const n = normalizeCount(count, 5, 10);
+  quality = normalizeQuality(quality);
+  // 和最终显示的候选保持同样的清洗规则，避免复制时带入空格而重复抽中。
+  const ex = new Set(exclude.map(clean).filter(Boolean));
 
   let route = [];
   if (category) {
-    const c = BY_ID.get(String(category).trim());
+    const c = BY_ID.get(category);
     if (!c) return { text: `没有 "${category}" 这个分类。可用：${CATS.map((x) => x.id).join(', ')}`, isError: true };
     route = [{ cat: c, score: 100 }];
   } else {
+    mood = mood.trim();
     route = resolveMood(mood);
   }
 
@@ -316,10 +340,11 @@ function toolPick({ mood, count = 5, quality = 'clean', category, exclude = [] }
   };
 }
 
-function toolSearch({ query, count = 8, quality = 'clean' }) {
-  const q = String(query || '').trim();
+function toolSearch({ query, count, quality }) {
+  const q = typeof query === 'string' ? query.trim() : '';
   if (!q) return { text: '请给个关键词', isError: true };
-  const n = Math.min(Math.max(Number(count) || 8, 1), 20);
+  const n = normalizeCount(count, 8, 20);
+  quality = normalizeQuality(quality);
 
   const found = [];
   const seen = new Set();
@@ -355,10 +380,11 @@ function toolSearch({ query, count = 8, quality = 'clean' }) {
   };
 }
 
-function toolDecorate({ text, count = 3, quality = 'clean' }) {
-  const src = String(text || '').trim();
+function toolDecorate({ text, count, quality }) {
+  const src = typeof text === 'string' ? text.trim() : '';
   if (!src) return { text: '给我一句话', isError: true };
-  const n = Math.min(Math.max(Number(count) || 3, 1), 6);
+  const n = normalizeCount(count, 3, 6);
+  quality = normalizeQuality(quality);
 
   const lower = src.toLowerCase();
   const scores = new Map();
@@ -431,8 +457,8 @@ export const TOOLS = [
         count: { type: 'integer', description: '要几条，1-10，默认 5', minimum: 1, maximum: 10, default: 5 },
         quality: {
           type: 'string',
-          enum: ['clean', 'fancy', 'clean+fancy', 'any'],
-          description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部',
+          enum: QUALITY_OPTIONS,
+          description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位',
           default: 'clean',
         },
         category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love），可用 list_categories 查全部 44 个分类；给了 category 就忽略 mood 的路由 / category id from list_categories; overrides mood routing' },
@@ -455,7 +481,7 @@ export const TOOLS = [
       properties: {
         query: { type: 'string', description: '关键词或符号，中/英/日/韩语义（如「猫」「爱心」「cat」）或符号特征（如「♡」「星星」）/ keyword or symbol, semantic or literal' },
         count: { type: 'integer', description: '要几条，1-20，默认 8', minimum: 1, maximum: 20, default: 8 },
-        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部', default: 'clean' },
+        quality: { type: 'string', enum: QUALITY_OPTIONS, description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位', default: 'clean' },
       },
       required: ['query'],
     },
@@ -474,7 +500,7 @@ export const TOOLS = [
       properties: {
         text: { type: 'string', description: '要配颜文字的原句，中文效果最好，服务端按语气词和关键词判断情绪 / the sentence to decorate; Chinese works best' },
         count: { type: 'integer', description: '备选几条，1-6，默认 3', minimum: 1, maximum: 6, default: 3 },
-        quality: { type: 'string', enum: ['clean', 'fancy', 'clean+fancy', 'any'], description: 'clean=结构简单、任何客户端都不糊（默认）；fancy=更花哨但依赖字体；any=全部', default: 'clean' },
+        quality: { type: 'string', enum: QUALITY_OPTIONS, description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位', default: 'clean' },
       },
       required: ['text'],
     },
@@ -507,11 +533,18 @@ const HANDLERS = {
 
 /* -------------------------------------------------------------- JSON-RPC */
 
+function invalidRequest() {
+  return { jsonrpc: '2.0', id: null, error: { code: -32600, message: '无效请求' } };
+}
+
 function processMessage(msg) {
+  // 先检查消息结构，区分无效请求和合法的无 id 通知（后者不回复）。
+  if (!msg || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return invalidRequest();
+  const { id, method, params } = msg;
+  if (id === undefined) return null;
+  if (id !== null && typeof id !== 'string' && !Number.isFinite(id)) return invalidRequest();
   // 数据没就位时不要给出「没看懂这个情绪」这种误导性结果，直接报错更诚实
   if (!DATA) throw new Error('数据尚未加载：调用 dispatch 前请先 await ready()');
-  const { id, method, params } = msg;
-  const isNotification = id === undefined || id === null;
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   const fail = (code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
@@ -530,15 +563,18 @@ function processMessage(msg) {
     case 'notifications/cancelled':
       return null;
     case 'ping':
-      return isNotification ? null : ok({});
+      return ok({});
     case 'tools/list':
       return ok({ tools: TOOLS });
     case 'tools/call': {
-      const fn = HANDLERS[params?.name];
-      if (!fn) return fail(-32602, `未知工具: ${params?.name}`);
+      const name = params?.name;
+      if (typeof name !== 'string') return fail(-32602, '请提供工具名 name');
+      if (!Object.hasOwn(HANDLERS, name)) return fail(-32602, `未知工具: ${name}`);
+      const { arguments: args = {} } = params;
+      if (!args || typeof args !== 'object' || Array.isArray(args)) return fail(-32602, 'arguments 应为对象');
       let out;
       try {
-        const raw = fn(params?.arguments || {});
+        const raw = HANDLERS[name](args);
         out = typeof raw === 'string' ? { text: raw } : raw;
       } catch (e) {
         return ok({ content: [{ type: 'text', text: `工具执行出错：${e.message}` }], isError: true });
@@ -553,7 +589,7 @@ function processMessage(msg) {
     case 'resources/list':
       return ok({ resources: [] });
     default:
-      return isNotification ? null : fail(-32601, `不支持的方法: ${method}`);
+      return fail(-32601, `不支持的方法: ${method}`);
   }
 }
 
@@ -561,13 +597,14 @@ function safeProcess(m) {
   try {
     return processMessage(m);
   } catch (e) {
-    return m?.id != null ? { jsonrpc: '2.0', id: m.id, error: { code: -32603, message: e.message } } : null;
+    return m?.id !== undefined ? { jsonrpc: '2.0', id: m.id, error: { code: -32603, message: e.message } } : null;
   }
 }
 
 /** 处理一条或一批 JSON-RPC 消息，返回要发回的对象（通知返回 null） */
 export function dispatch(msg) {
   if (Array.isArray(msg)) {
+    if (!msg.length) return invalidRequest();
     const out = msg.map(safeProcess).filter(Boolean);
     return out.length ? out : null;
   }
@@ -617,10 +654,21 @@ export function jsonResponse(obj, status = 200) {
   });
 }
 
+// 只在写入 HTML 时转义，工具返回的原始颜文字保持不变。
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 /** 首页：给人看的说明，省得点开一片空白 */
 export function homePage(endpoint, repoUrl, needToken = false) {
+  const repo = typeof repoUrl === 'string' && /^https?:\/\//i.test(repoUrl) ? escapeHtml(repoUrl) : '';
   const sample = CATS.slice(0, 14)
-    .map((c) => `<li><b>${c.zh}</b> <code>${c.id}</code> · ${c.items.length} 条 · ${clean(c.sample)}</li>`)
+    .map((c) => `<li><b>${escapeHtml(c.zh)}</b> <code>${escapeHtml(c.id)}</code> · ${c.items.length} 条 · ${escapeHtml(clean(c.sample))}</li>`)
     .join('');
   return `<!doctype html><html lang="zh"><meta charset="utf-8"><title>kaomoji-picker-mcp</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -634,7 +682,7 @@ a{color:#0b6bcb}</style>
 <p>MCP 端点：<code>POST /mcp</code>（Streamable HTTP）</p>
 <h3>接进客户端</h3>
 <p>Claude / Cursor / Kelivo / Cherry Studio 里添加远程 MCP，填这个地址：</p>
-<pre>${endpoint || '/mcp'}</pre>
+<pre>${escapeHtml(endpoint || '/mcp')}</pre>
 ${
     needToken
       ? `<p style="background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;margin:10px 0">
@@ -647,6 +695,6 @@ ${
 <p style="margin-top:32px"><a href="https://serverdex.io/server/io-github-zyeonheenim-kaomoji-picker?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="Kaomoji Picker — listed on Serverdex" width="123" height="40" loading="lazy"></a></p>
 <p style="color:#888;font-size:12px;margin-top:16px">颜文字数据来自
 <a href="https://www.kaomojiya.org">kaomoji-collection</a>（MIT 许可）${
-    repoUrl ? ` · 代码 <a href="${repoUrl}">${repoUrl.replace('https://', '')}</a>` : ''
+    repo ? ` · 代码 <a href="${repo}">${repo.replace('https://', '')}</a>` : ''
   }</p>`;
 }

@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { dispatch, ready, STATS, TOOLS } from '../src/core.mjs';
+import { BY_ID, CATS, dispatch, homePage, ready, STATS, TOOLS } from '../src/core.mjs';
 import worker from '../src/worker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -213,6 +213,140 @@ await t('decorate 信号不足时不硬猜', () => {
 await t('list_categories 覆盖全部分类', () => {
   const lines = callTool('list_categories', {}).text.split('\n');
   assert.ok(lines.length >= STATS.categories + 3);
+});
+
+await t('发布版本、运行时版本和两份清单的数据规模一致', () => {
+  const readJson = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+  const pkg = readJson('package.json');
+  const server = readJson('server.json');
+  const npm = server.packages.find((item) => item.registryType === 'npm' && item.identifier === pkg.name);
+  const version = rpc('initialize', {}).result.serverInfo.version;
+  assert.equal(pkg.version, version);
+  assert.equal(server.version, version);
+  assert.equal(npm?.version, version);
+  for (const { description } of [pkg, server]) {
+    assert.ok(description.includes(STATS.total.toLocaleString('en-US')));
+    assert.ok(description.includes(`${STATS.categories} categories`));
+  }
+});
+
+// 使用候选充足的分类，只断言数量和路由，不依赖随机抽到的具体内容。
+const countCases = [
+  ['pick_kaomoji', { mood: '开心' }, 5, 10],
+  ['search_kaomoji', { query: '开心' }, 8, 20],
+  ['decorate', { text: '今天很开心！！' }, 3, 6],
+];
+for (const [name, args, fallback, max] of countCases) {
+  await t(`${name}：数量取整、上下限、无效值和默认值`, () => {
+    // 非有限值只会出现在进程内直接调用时，不能靠 JSON 序列化来测试。
+    const cases = [
+      [2.9, 2], [' 2 ', 2], [0.5, 1], [-3, 1], [max + 100, max], [max, max],
+      ...[0, '', null, undefined, NaN, Infinity, -Infinity, '很多', true, [2]].map((v) => [v, fallback]),
+    ];
+    for (const [count, expected] of cases) {
+      const { data } = callTool(name, { ...args, count });
+      assert.equal(data.items.length, expected, `${name}: count=${String(count)}`);
+      assert.equal(new Set(data.items).size, data.items.length);
+    }
+  });
+}
+
+await t('未知质量档位回退到 clean，三个工具都能正常返回', () => {
+  const picked = callTool('pick_kaomoji', { mood: '猫', quality: '未定义' });
+  assert.match(picked.text, /（clean 档）/);
+  for (const [name, args] of countCases) {
+    const options = TOOLS.find((tool) => tool.name === name).inputSchema.properties.quality.enum;
+    assert.deepEqual(options, ['clean', 'fancy', 'clean+fancy', 'any']);
+    for (const quality of ['未定义', null, ['fancy'], ...options]) {
+      assert.ok(callTool(name, { ...args, quality }).data.items.length > 0);
+    }
+  }
+  const search = (quality) => callTool('search_kaomoji', { query: '开心', quality }).data.items;
+  assert.deepEqual(search('未定义'), search('clean'));
+});
+
+await t('没填心情时提示补充，有明确分类时不依赖心情', () => {
+  for (const mood of [undefined, null, '  \t', 123, {}]) {
+    const result = callTool('pick_kaomoji', { mood });
+    assert.equal(result.isError, true);
+    assert.match(result.text, /mood/);
+    assert.doesNotMatch(result.text, /undefined|null/);
+  }
+  const cat = callTool('pick_kaomoji', { mood: '', category: ' cat ' });
+  assert.equal(cat.data.matched[0].id, 'cat');
+  assert.equal(callTool('pick_kaomoji', { mood: ' 开心 ', category: ' ' }).data.matched[0].id, 'happy');
+  assert.equal(callTool('pick_kaomoji', { mood: '猫', category: ['cat'] }).isError, true);
+});
+
+await t('描述非空但无法识别时仍提供通用候选', () => {
+  const { data } = callTool('pick_kaomoji', { mood: '🪐🪐🪐', count: 2 });
+  assert.equal(data.matched, null);
+  assert.equal(data.items.length, 2);
+});
+
+await t('排除列表只接受字符串数组，错误提示不暴露内部异常', () => {
+  for (const exclude of ['一个', {}, null, [123], [null]]) {
+    const r = callTool('pick_kaomoji', { mood: '猫', exclude });
+    assert.equal(r.isError, true);
+    assert.match(r.text, /exclude.*字符串数组/);
+    assert.doesNotMatch(r.text, /工具执行出错/);
+  }
+});
+
+await t('排除项去空白、去重；整个分类都被排除时不重新抽回', () => {
+  // 排除完整分类，避免随机抽取刚好绕开问题，造成偶发通过。
+  const all = BY_ID.get('pig').items.map(({ t }) => ` \u200B${t}\t`);
+  const args = { mood: 'pig', count: 3 };
+  assert.equal(callTool('pick_kaomoji', { ...args, exclude: [] }).data.items.length, 3);
+  assert.deepEqual(callTool('pick_kaomoji', { ...args, exclude: [...all, all[0], ''] }).data.items, []);
+});
+
+await t('搜索和装饰拒绝空白与非字符串，不把对象转为文本', () => {
+  for (const value of [undefined, null, '', ' \n ', 7, ['开心'], {}]) {
+    assert.equal(callTool('search_kaomoji', { query: value }).isError, true);
+    assert.equal(callTool('decorate', { text: value }).isError, true);
+  }
+});
+
+await t('工具名或参数结构错误时返回参数错误', () => {
+  for (const params of [undefined, {}, { name: '不存在' }, { name: ['decorate'] },
+    { name: 'list_categories', arguments: [] }, { name: 'decorate', arguments: '一句话' }]) {
+    assert.equal(rpc('tools/call', params).error?.code, -32602);
+  }
+  assert.ok(rpc('tools/call', { name: 'list_categories' }).result.content.length);
+});
+
+await t('空请求和无效请求不会被误当作通知', () => {
+  for (const invalid of [null, {}, [], 1, { jsonrpc: '2.0', method: 123 }]) {
+    const r = dispatch(invalid);
+    assert.equal(r.id, null);
+    assert.equal(r.error.code, -32600);
+  }
+});
+
+await t('混合批次保留无效项和正常响应，跳过通知', () => {
+  const notice = { jsonrpc: '2.0', method: 'tools/list' };
+  const ping = { jsonrpc: '2.0', id: 0, method: 'ping' };
+  const out = dispatch([null, notice, ping]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].error?.code, -32600);
+  assert.deepEqual(out[1], { jsonrpc: '2.0', id: 0, result: {} });
+  assert.equal(dispatch([notice, { jsonrpc: '2.0', method: 'ping' }]), null);
+});
+
+await t('首页按文本显示特殊符号，仓库链接与示例不会破坏排版', () => {
+  const cat = CATS[0];
+  const original = cat.sample;
+  try {
+    cat.sample = '(<◡> & \'ω\')';
+    const html = homePage('https://example.test/mcp?a=1&b="猫"', 'https://example.test/猫?a=1&b=2');
+    assert.ok(html.includes('<pre>https://example.test/mcp?a=1&amp;b=&quot;猫&quot;</pre>'));
+    assert.ok(html.includes('href="https://example.test/猫?a=1&amp;b=2"'));
+    assert.ok(html.includes('(&lt;◡&gt; &amp; &#39;ω&#39;)'));
+    assert.ok(homePage().includes('<pre>/mcp</pre>'));
+  } finally {
+    cat.sample = original;
+  }
 });
 
 /* --------------------------------------------------------- 2. Worker */

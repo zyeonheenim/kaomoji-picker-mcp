@@ -19,7 +19,7 @@ Your model already understands feelings. What it lacks is a drawer to pull from 
 
 Stuffing 24k emoticons into context is not an option. So it works the other way round: **the AI describes the mood, the server answers with 3-5 candidates**, the AI appends one.
 
-**Start here:** [Run the published package on desktop or deploy for mobile](#quick-start). To try a local change, run `npm test` in the project root, then follow [Development](#development). No fork is required for desktop use.
+**Start here:** [Fork this repository](https://github.com/zyeonheenim/kaomoji-picker-mcp/fork) first, then [run it on desktop or deploy your copy for mobile](#quick-start). To try a local change, run `npm test` in the project root, then follow [Development](#development).
 
 ## What it looks like
 
@@ -97,7 +97,7 @@ Kaomoji come back verbatim. `(´-ω-`)シンドイ…` stays `(´-ω-`)シンド
 npx -y kaomoji-picker-mcp
 ```
 
-This starts the published npm package and waits for a client over stdio. To run your local changes instead, use `node src/index.mjs` in the project root.
+This starts the published npm package and waits for a client over stdio. To run the code from your own fork instead, clone it and use `node src/index.mjs` in the project root.
 
 `claude_desktop_config.json`:
 
@@ -297,14 +297,14 @@ Code is MIT. The main kaomoji data comes from [kaomoji-collection](https://www.k
 
 Full third-party attribution in [NOTICE](NOTICE).
 
-## ⭐ Customizing or hosting your own copy
+## ⭐ Fork it before you use it
 
-Fork the repository to customize the code or deploy from your own copy. Desktop users can run the npm package directly.
+**Step one is always a fork** — copy the repo into your own account. Every deployment path then runs on *your* independent copy, fully decoupled from the upstream repository.
 
 | Use case | How to start |
 |---|---|
 | Phone / tablet | Vercel → Add New → Project → Import your fork (or use the one-click button, which clones into your account anyway) |
-| Desktop | `npx -y kaomoji-picker-mcp` (from npm, no fork needed) |
+| Desktop | `npx -y kaomoji-picker-mcp` for the published build; clone your fork and run `node src/index.mjs` to use your own code |
 | Customising the data | edit `scripts/build-data.mjs` in your fork, then `npm run build` |
 
 Star if you find it helpful, fork to customize your own collection ⛵

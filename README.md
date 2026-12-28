@@ -14,13 +14,7 @@
 
 An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categories, zero dependencies.
 
-**先选一种用法：**
-
-- **桌面端直接用**：安装 Node.js 18 或更高版本，在 MCP 客户端里配置 `npx -y kaomoji-picker-mcp`。[查看配置](#怎么用)，不用 Fork 或部署。
-- **手机或平板**：客户端需要一个远程地址。用下方按钮部署自己的副本，再填入生成的 `/mcp` 地址。
-- **想改代码或测试本地版本**：下载源码，在项目根目录运行 `npm test`，再按[开发说明](#开发)验证数据和单文件版。
-
-<h3 align="center">想自己改代码？Fork 到自己的 GitHub 账号</h3>
+<h3 align="center">👇 第一步：Fork 到自己账号（点一下，仓库就归你了）</h3>
 
 <p align="center">
   <a href="https://github.com/zyeonheenim/kaomoji-picker-mcp/fork">
@@ -30,10 +24,10 @@ An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categori
 
 <p align="center">
   <b>先 Fork，再用你自己的副本部署</b><br>
-  <sub>代码完全自主掌控，随时按需增删分类或定制规则。</sub>
+  <sub>代码完全自主掌控，随时按需增删分类或定制规则。桌面端想先试个鲜，也可以直接 <code>npx -y kaomoji-picker-mcp</code>，<a href="#怎么用">查看配置</a>。</sub>
 </p>
 
-<h3 align="center">手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里部署</h3>
+<h3 align="center">👇 第二步：手机 / 平板用户（Kelivo、Claude App、Cherry Mobile）从这里部署</h3>
 
 <p align="center">
   <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzyeonheenim%2Fkaomoji-picker-mcp&project-name=kaomoji-picker-mcp&repository-name=kaomoji-picker-mcp">
@@ -46,7 +40,7 @@ An MCP server that picks kaomoji by mood — 23,670 emoticons across 44 categori
 </p>
 
 <p align="center">
-  <b>点 Vercel 按钮可在你自己的 GitHub 账号下创建副本并部署</b><br>
+  <b>点 Vercel 按钮会自动把仓库克隆到你自己的 GitHub 账号（等于 fork），再建站</b><br>
   <sub>两分钟拿到 <code>https://你的项目.vercel.app/mcp</code>。不买域名、不付钱，花的是你自己的免费额度。</sub>
 
 
@@ -152,7 +146,7 @@ decorate("今天被夸了有点飘嘿嘿")
 npx -y kaomoji-picker-mcp
 ```
 
-这条命令运行 npm 发布版，不需要全局安装。启动后它会等待客户端发消息，没有聊天界面是正常的。要试自己修改的源码，应在项目根目录运行 `node src/index.mjs`。
+这条命令运行 npm 发布版，不需要全局安装。启动后它会等待客户端发消息，没有聊天界面是正常的。要跑自己 fork 里的代码，clone 下来后在项目根目录执行 `node src/index.mjs`。
 
 Claude Desktop 的 `claude_desktop_config.json`：
 
@@ -403,14 +397,14 @@ npm run build   # 重建两份内联数据，生成 dist/worker.js 并实际调�
 
 第三方署名的完整说明见 [NOTICE](NOTICE)。
 
-## ⭐ 想定制或独立部署？
+## ⭐ 用之前，先 Fork
 
-要长期定制或独立部署，建议先 Fork 一份到自己的账号。只想在桌面用发布版，可以直接用 `npx`。
+**第一步永远是 Fork**——点上面那个按钮，把仓库复制一份到你自己的账号。后面所有部署都发生在**你自己的**独立副本上，完全与上游解耦。
 
 | 你的用途 | 操作 |
 |---|---|
 | 手机 / 平板 | Vercel → Add New → Project → Import 你 fork 的仓库（偷懒的话点上面的「一键部署」，Vercel 也会在你账号下自动建副本） |
-| 桌面 | `npx -y kaomoji-picker-mcp`（这条走 npm，不用 fork） |
+| 桌面 | `npx -y kaomoji-picker-mcp` 跑发布版；想跑自己 fork 里的代码，clone 后在项目根目录执行 `node src/index.mjs` |
 | 想改数据 | 改你 fork 里的 `scripts/build-data.mjs`，重新 `npm run build` |
 
 欢迎 Star 支持，更鼓励 Fork 定制属于你自己的颜文字库 ⛵

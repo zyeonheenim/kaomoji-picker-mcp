@@ -8,7 +8,7 @@
 
 > 💡 已于 2026.12.07 收录于 [Awesome AI Companion](https://github.com/DasterProkio/awesome-ai-companion) · [Awesome 人机恋开源项目大全](https://github.com/DasterProkio/awesome-ai-companion/blob/main/README.zh-CN.md) <a href="https://github.com/DasterProkio/awesome-ai-companion/blob/main/README.zh-CN.md"><img src="https://raw.githubusercontent.com/DasterProkio/awesome-ai-companion/main/assets/featured-in-awesome-ai-companion-zh-CN.png" alt="已收录于人机恋开源项目大全" height="20"></a>
 
-[![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
+[![Kaomoji Picker MCP server](https://glama.ai/mcp/servers/zyeonheenim/kaomoji-picker-mcp/badges/score.svg)](https://glama.ai/mcp/servers/zyeonheenim/kaomoji-picker-mcp) [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)
 
 **给 AI 一个「按心情挑颜文字」的能力。23,670 条颜文字，44 个情绪分类，零依赖。**
 

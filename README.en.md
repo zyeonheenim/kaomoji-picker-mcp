@@ -8,6 +8,7 @@
 
 > 💡 Featured since 2026.12.07 in [Awesome AI Companion](https://github.com/DasterProkio/awesome-ai-companion) · [人机恋开源项目大全 (zh-CN)](https://github.com/DasterProkio/awesome-ai-companion/blob/main/README.zh-CN.md) <a href="https://github.com/DasterProkio/awesome-ai-companion"><img src="https://raw.githubusercontent.com/DasterProkio/awesome-ai-companion/main/assets/featured-in-awesome-ai-companion.png" alt="Featured in Awesome AI Companion" height="20"></a>
 
+[![Kaomoji Picker MCP server](https://glama.ai/mcp/servers/zyeonheenim/kaomoji-picker-mcp/badges/score.svg)](https://glama.ai/mcp/servers/zyeonheenim/kaomoji-picker-mcp)
 [![CI](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zyeonheenim/kaomoji-picker-mcp/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![stars](https://img.shields.io/github/stars/zyeonheenim/kaomoji-picker-mcp?style=flat-square&logo=github&color=ffd700)](https://github.com/zyeonheenim/kaomoji-picker-mcp/stargazers)

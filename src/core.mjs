@@ -692,7 +692,7 @@ ${
   }
 <p>工具：<code>pick_kaomoji</code> · <code>search_kaomoji</code> · <code>decorate</code> · <code>list_categories</code></p>
 <h3>分类示例</h3><ul>${sample}</ul>
-<p style="margin-top:32px"><a href="https://serverdex.io/server/io-github-zyeonheenim-kaomoji-picker?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="Kaomoji Picker — listed on Serverdex" width="123" height="40" loading="lazy"></a></p>
+<p style="margin-top:32px"><a href="https://serverdex.io/server/io-github-zyeonheenim-kaomoji-picker?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="Kaomoji Picker — listed on Serverdex" width="123" height="40" loading="lazy"></a> <a href="https://glama.ai/mcp/connectors/io.github.zyeonheenim/kaomoji-picker"><img src="https://glama.ai/mcp/connectors/io.github.zyeonheenim/kaomoji-picker/badges/score.svg" alt="Kaomoji Picker MCP connector" height="40" loading="lazy"></a></p>
 <p style="color:#888;font-size:12px;margin-top:16px">颜文字数据来自
 <a href="https://www.kaomojiya.org">kaomoji-collection</a>（MIT 许可）${
     repo ? ` · 代码 <a href="${repo}">${repo.replace('https://', '')}</a>` : ''

@@ -42,6 +42,9 @@ function applyData(d) {
     if (!extra.length) continue;
     const exist = byId.get(meta.id);
     if (exist) {
+      // 猫狗已有分类，除了补条目也要保留补充表里的 🐱、🐶 等关键词。
+      exist.emo = [...new Set([...exist.emo, ...meta.emo])];
+      exist.ali = [...new Set([...exist.ali, ...meta.ali])];
       const seen = new Set(exist.items.map((i) => i.t));
       exist.items = [...extra.filter((i) => !seen.has(i.t)), ...exist.items];
     } else {
@@ -235,42 +238,85 @@ function i18nScore(c, q) {
 
 /* -------------------------------------------------------------- 情绪路由 */
 
-/**
- * 把一句自然语言情绪路由到分类。
- *
- * 打分是启发式的：精确命中 > 包含命中，情绪词 > 别名。
- * 这里踩过坑：早期版本对场景词和情绪词一视同仁，结果「下班了超开心」
- * 被判成「困倦」——因为「下班」命中了睡觉分类。情绪词必须更重。
- */
-function resolveMood(mood) {
-  const q = String(mood).trim().toLowerCase();
+// 只处理识别用的副本。用空格隔开被否定的词，避免把两侧文字拼成新关键词。
+// 「不开心」是常见的难过表达；「不累」「不是不开心」则不足以推断另一种心情。
+function maskNegatedMood(text) {
+  const zh = /(不是|并非|没有)?(?:不是|并非|没有|不|没|(?<!特)别)(?:再|太|很|那么|这么|怎么|特别|觉得)?(开心|快乐|高兴|难过|伤心|悲伤|难受|生气|愤怒|害怕|害羞|喜欢|兴奋|紧张|疲惫|困惑|累|困|想哭|哭|笑)/g;
+  const en = /\b(?:(?:not|never|[a-z]+n['’]t)\s+(?:feel(?:ing)?\s+)?(?:(?:so|that|very|really|at all)\s+)?(happy|unhappy|sad|angry|mad|tired|sleepy|excited|scared|nervous|shy|confused|cry|love)|unhappy)\b/gi;
+  return text
+    .replace(zh, (phrase, twice, word) => {
+      if (twice || phrase.startsWith('别')) return ' ';
+      return ['开心', '快乐', '高兴'].includes(word) ? ' 难过 ' : ' ';
+    })
+    .replace(en, (_, word) => !word || word.toLowerCase() === 'happy' ? ' sad ' : ' ');
+}
+
+// 英文要按完整单词匹配，例如 catalog 里没有猫，nothing 也不是 hi 或 no。
+function containsTerm(q, term) {
+  if (!q.includes(term)) return false;
+  return !/^[a-z ]+$/.test(term) || new RegExp(`\\b${term}\\b`).test(q);
+}
+
+// 单字分类容易混进其他词。例如「困难」不是困倦，但「有困难，好困」仍然要命中。
+function containsCategoryName(q, name) {
+  if (name === '累') return /(?<!积)累(?!计|积|加)/.test(q);
+  if (name === '困') return /困(?!难|惑|扰|境|局)/.test(q);
+  return q.includes(name);
+}
+
+// 可以主动按场景挑选，但不能仅据此替整句话判断心情。
+const WEAK_SCENES = new Set(['加班', '下班', '通勤', '一个人', '上班', 'exam']);
+
+/** 精确命中优先于包含，明确情绪优先于别名、场景和标点。 */
+function resolveMood(mood, { sentence = false } = {}) {
+  const text = maskNegatedMood(mood);
+  const q = text.trim().toLowerCase();
   if (!q) return [];
   if (BY_ID.has(q)) return [{ cat: BY_ID.get(q), score: 100 }];
 
+  // 保留 TT 的大小写和英文边界；中文旁边的 TT 仍是哭脸，HTTP、LETTER 则不是。
+  const cues = new Map();
+  if (/\bTT\b|ㅠ/.test(text)) cues.set('sad', 65);
+  if (sentence) {
+    if (/[♡♥]/.test(q)) cues.set('love', 65);
+    if (/哈{2,}|嘿嘿|嘻嘻|太棒|耶/.test(q)) cues.set('happy', 62);
+    if (q.includes('泪') && !cues.has('sad')) cues.set('sad', 60);
+  }
+
+  // 反向补全只适用于主动查询，不能根据否定句的残片或 tt 这样的缩写猜词。
+  const allowPartial = !sentence && text === mood && !/^[a-z]{1,2}$/.test(q);
   const hits = [];
   for (const c of CATS) {
-    let score = 0;
-    if (c.zh === mood) score = Math.max(score, 100);
-    // 中文名被包含（「兔子」含「兔」）要比别名命中更可信：
-    // 泛分类 animal 的别名里也收着「兔子」，不压过它就会拿到猫爪
-    else if (q.includes(c.zh)) score = Math.max(score, 90);
+    let score = cues.get(c.id) || 0;
+    if (c.zh === q) score = 100;
+    // 「兔子」要优先命中「兔」，而不是也有这个别名的泛动物分类。
+    else if (containsCategoryName(q, c.zh)) score = 90;
     if (c.en === q) score = Math.max(score, 95);
 
     for (const e of c.emo) {
-      const el = String(e).toLowerCase();
+      const el = e.toLowerCase();
       if (el === q) score = Math.max(score, 88);
-      else if (q.length >= 2 && q.includes(el) && el.length >= 2) score = Math.max(score, 68);
+      else if (el.length >= 2 && containsTerm(q, el)) {
+        // cute 也是多个动物分类的标签，明确说出分类名时优先选本类。
+        score = Math.max(score, el === c.id ? 82 : 68);
+      }
     }
     for (const a of c.ali) {
-      const al = String(a).toLowerCase();
+      const al = a.toLowerCase();
+      if (sentence && WEAK_SCENES.has(al)) continue;
       if (al === q) score = Math.max(score, 85);
-      else if (q.length >= 2 && q.includes(al)) score = Math.max(score, 55);
-      else if (al.length >= 3 && al.includes(q)) score = Math.max(score, 55);
+      else if ((!sentence || al.length >= 2) && containsTerm(q, al)) score = Math.max(score, 55);
+      else if (allowPartial && al.length >= 3 && al.includes(q)) score = Math.max(score, 55);
     }
     score = Math.max(score, i18nScore(c, q));
     if (score > 0) hits.push({ cat: c, score });
   }
 
+  // 感叹号只加强欢呼语气，不能覆盖「好累！！」，也不单独表示高兴。
+  if (sentence && text === mood && !hits.length && /[!！]{2,}/.test(q) &&
+      /啦|喽|终于|总算|搞定|成功|\b(?:finally|yay|hooray)\b/.test(q)) {
+    hits.push({ cat: BY_ID.get('happy'), score: 55 });
+  }
   hits.sort((a, b) => b.score - a.score || a.cat.id.localeCompare(b.cat.id));
   const top = hits[0]?.score || 0;
   return hits.filter((h) => h.score >= Math.max(55, top * 0.85)).slice(0, 3);
@@ -386,34 +432,8 @@ function toolDecorate({ text, count, quality }) {
   const n = normalizeCount(count, 3, 6);
   quality = normalizeQuality(quality);
 
-  const lower = src.toLowerCase();
-  const scores = new Map();
-  const add = (id, v) => {
-    if (BY_ID.has(id)) scores.set(id, (scores.get(id) || 0) + v);
-  };
-
-  for (const c of CATS) {
-    let s = 0;
-    for (const w of [...c.ali, ...c.emo, c.zh]) {
-      const wl = String(w).toLowerCase();
-      if (wl.length < 2) continue;
-      if (lower.includes(wl)) s += wl.length >= 3 ? 3 : 2;
-    }
-    if (s) add(c.id, s);
-  }
-
-  // 标点和语气助词是强信号，比词表更可靠
-  if (/[!！]{2,}|哈{2,}|嘿嘿|嘻嘻|太棒|耶/.test(src)) add('happy', 4);
-  if (/[?？]/.test(src)) add('confused', 2);
-  if (/(\.\.\.|…|。。。)/.test(src)) add('sad', 2);
-  if (/[♡♥]/.test(src)) add('love', 5);
-  if (/ㅠ|TT|呜呜|哭|泪/.test(src)) add('sad', 4);
-
-  const ranked = [...scores.entries()].filter(([id]) => BY_ID.has(id)).sort((a, b) => b[1] - a[1]);
-  const topScore = ranked[0]?.[1] || 0;
-
-  // 信号不够就不硬猜——早期版本会把「加班回家一个人」配成「加油」，语义直接反了
-  if (!ranked.length || topScore < 3) {
+  const [first, second] = resolveMood(src, { sentence: true });
+  if (!first) {
     const generic = render(sample(pool(BY_ID.get('greeting'), quality), n));
     return {
       text:
@@ -424,10 +444,9 @@ function toolDecorate({ text, count, quality }) {
     };
   }
 
-  const best = BY_ID.get(ranked[0][0]);
+  const best = first.cat;
   const picked = render(sample(pool(best, quality), n));
   const tail = picked[0]?.t ? ` ${picked[0].t}` : '';
-  const second = ranked[1] && BY_ID.get(ranked[1][0]);
 
   return {
     text:
@@ -435,7 +454,7 @@ function toolDecorate({ text, count, quality }) {
       `加料示例：${src}${tail}\n\n` +
       `备选 ${picked.length} 条：\n` +
       picked.map((i) => `· ${i.t}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
-      (second && ranked[1][1] >= 3 ? `\n\n也像：${second.zh}（${second.id}）` : ''),
+      (second ? `\n\n也像：${second.cat.zh}（${second.cat.id}）` : ''),
     data: { mood: { id: best.id, zh: best.zh }, decorated: src + tail, items: picked.map((i) => i.t) },
   };
 }

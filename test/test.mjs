@@ -210,6 +210,98 @@ await t('decorate 信号不足时不硬猜', () => {
   assert.equal(data.mood, null);
 });
 
+// 只比较分类，不固定随机的颜文字；匹配时还要保留用户原句。
+function checkMood(text, expected) {
+  const picked = callTool('pick_kaomoji', { mood: text, count: 1 }).data;
+  assert.equal(picked.matched?.[0]?.id ?? null, expected, `挑选：${text}`);
+  const result = callTool('decorate', { text, count: 1 }).data;
+  assert.equal(result.mood?.id ?? null, expected, `装饰：${text}`);
+  if (expected) assert.equal(result.decorated, `${text} ${result.items[0]}`);
+  else assert.equal(result.decorated, undefined);
+}
+
+await t('常见的「不开心」表达不会再命中开心', () => {
+  for (const text of ['我不开心', '今天不太高兴！！', '我不是很开心', 'I am not happy', 'not at all happy', 'I don’t feel happy', 'unhappy']) {
+    checkMood(text, 'sad');
+  }
+});
+
+await t('否定一种情绪不等于肯定相反情绪', () => {
+  for (const text of ['我不难过', '今天不累！！', '我没有生气', '不想哭', '我不是不开心', '现在不难过啦！！', 'I am not sad', 'not unhappy']) {
+    checkMood(text, null);
+  }
+});
+
+await t('否定只作用于附近的词，保留句中其他情绪', () => {
+  checkMood('我不难过，只是有点累', 'tired');
+  checkMood('我不是不开心，只是困了', 'sleepy');
+  checkMood('我没生气，反而很开心', 'happy');
+  checkMood('Not angry, just tired!', 'tired');
+});
+
+await t('区分否定词与「特别」「不舒服」等原词，保留手动分类优先级', () => {
+  checkMood('今天有点不舒服', 'sick');
+  checkMood('我特别开心', 'happy');
+  checkMood('你别难过', null);
+  checkMood('不好意思', 'shy');
+  checkMood('不耐烦', 'annoyed');
+  const { data } = callTool('pick_kaomoji', { mood: '我不开心', category: 'hug' });
+  assert.equal(data.matched[0].id, 'hug');
+});
+
+await t('英文单词和标识符中的 TT 不是哭脸，短词也不从单词中间截取', () => {
+  for (const text of ['HTTP', 'I wrote a LETTER', 'TT2', 'A_TT', 'tt', 'nothing here', 'check the catalog']) {
+    checkMood(text, null);
+  }
+});
+
+await t('独立的 TT、紧邻中文的 TT 和韩文哭脸仍是难过信号', () => {
+  for (const text of ['TT', '太难了TT', 'TT…', 'ㅠㅠ']) checkMood(text, 'sad');
+});
+
+await t('明确情绪优先于感叹号，仍能识别欢呼语气', () => {
+  for (const [text, id] of [['今天好累！！', 'tired'], ['好困!!', 'sleepy'], ['我好生气！！', 'angry'],
+    ['下班了超开心！', 'happy'], ['终于考完啦！！', 'happy'], ['finally finished the exam!!', 'happy']]) {
+    assert.equal(callTool('decorate', { text }).data.mood?.id, id, text);
+  }
+});
+
+await t('只有标点或模糊场景时不自动加料', () => {
+  for (const text of ['！！', '……', '加班回家一个人', '加班', 'HTTP！！']) {
+    assert.equal(callTool('decorate', { text }).data.mood, null, text);
+  }
+});
+
+await t('单字情绪不从「累计」「困难」等词里截取', () => {
+  for (const text of ['累计运行三天', '积累经验', '遇到了困难']) checkMood(text, null);
+  checkMood('遇到了困难，好累', 'tired');
+  checkMood('我有点困惑', 'confused');
+});
+
+await t('语义搜索处理否定，符号仍按原文搜索', () => {
+  const search = (query) => callTool('search_kaomoji', { query, count: 3 }).data.items;
+  assert.deepEqual(search('不开心'), search('难过'));
+  assert.ok(search('♡').every((item) => item.includes('♡')));
+});
+
+await t('整句装饰与挑选共用中英日韩的情绪词', () => {
+  for (const [text, id] of [['谢谢你', 'thanks'], ['I am so happy!', 'happy'], ['This is cute', 'cute'],
+    ['嬉しい', 'happy'], ['今日は疲れた！！', 'tired'], ['고마워', 'thanks'], ['너무 피곤해', 'tired'], ['화이팅', 'cheer']]) {
+    checkMood(text, id);
+  }
+});
+
+await t('合并动物关键词后，猫狗兔 Emoji 可挑选、装饰和搜索', () => {
+  for (const [emoji, id] of [['🐱', 'cat'], ['🐶', 'dog'], ['🐰', 'rabbit']]) {
+    checkMood(emoji, id);
+    checkMood(`看这只${emoji}！`, id);
+    const search = (query) => callTool('search_kaomoji', { query, count: 3 }).data.items;
+    assert.deepEqual(search(emoji), search(id));
+    assert.equal(BY_ID.get(id).emo.filter((w) => w === emoji).length, 1);
+  }
+  assert.equal(STATS.total, 23670);
+});
+
 await t('list_categories 覆盖全部分类', () => {
   const lines = callTool('list_categories', {}).text.split('\n');
   assert.ok(lines.length >= STATS.categories + 3);

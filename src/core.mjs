@@ -291,6 +291,9 @@ function resolveMood(mood, { sentence = false } = {}) {
     if (c.zh === q) score = 100;
     // 「兔子」要优先命中「兔」，而不是也有这个别名的泛动物分类。
     else if (containsCategoryName(q, c.zh)) score = 90;
+    // 反过来只写了中文名的一部分（「爱心」之于「爱心动」）也应命中；
+    // 至少两个字，单字太泛（「不」「想」会误命中一串分类）
+    else if (allowPartial && q.length >= 2 && c.zh.includes(q)) score = 70;
     if (c.en === q) score = Math.max(score, 95);
 
     for (const e of c.emo) {
@@ -386,6 +389,15 @@ function toolPick({ mood, count, quality, category = '', exclude = [] }) {
   };
 }
 
+// 数据里的特征标签是英文（heart / sparkle / …），但工具说明里举的例子是
+// 中文（「星星」「爱心」）。不做这层映射，按说明搜反而搜不到。
+const TAG_ALIASES = {
+  '星星': 'sparkle', '闪烁': 'sparkle', 'star': 'sparkle',
+  '爱心': 'heart', '心形': 'heart',
+  '花朵': 'flower', '花': 'flower',
+  '武器': 'weapon', '动物': 'animal',
+};
+
 function toolSearch({ query, count, quality }) {
   const q = typeof query === 'string' ? query.trim() : '';
   if (!q) return { text: '请给个关键词', isError: true };
@@ -394,7 +406,23 @@ function toolSearch({ query, count, quality }) {
 
   const found = [];
   const seen = new Set();
-  for (const r of resolveMood(q)) {
+  // 特征词优先按标签找：搜「爱心」要的是带爱心的条目，
+  // 而不是整个 love 分类的前几条
+  const tagKey = q.toLowerCase();
+  const tag = Object.hasOwn(TAG_ALIASES, tagKey) ? TAG_ALIASES[tagKey] : undefined;
+  if (tag) {
+    for (const c of CATS) {
+      for (const i of pool(c, quality)) {
+        if (seen.has(i.t) || !(i.g || '').split(',').includes(tag)) continue;
+        seen.add(i.t);
+        found.push({ ...i, from: c.zh });
+        if (found.length >= n * 6) break;
+      }
+      if (found.length >= n * 6) break;
+    }
+  }
+  // 标签结果已够时不再混入整个情绪分类；否则保持原有语义收集行为不变
+  for (const r of found.length >= n ? [] : resolveMood(q)) {
     for (const i of pool(r.cat, quality)) {
       if (seen.has(i.t)) continue;
       seen.add(i.t);

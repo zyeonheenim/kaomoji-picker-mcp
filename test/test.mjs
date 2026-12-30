@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { BY_ID, CATS, dispatch, homePage, ready, STATS, TOOLS } from '../src/core.mjs';
+import { BY_ID, CATS, clean, dispatch, homePage, ready, STATS, TOOLS } from '../src/core.mjs';
 import worker from '../src/worker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -342,6 +342,107 @@ for (const [name, args, fallback, max] of countCases) {
     }
   });
 }
+
+// 兼容两种客户端：只读文本也能拿全候选，读结构化结果则无需解析排版。
+await t('初始化保留规模、选用规则和不使用的情形', () => {
+  const { instructions } = rpc('initialize', {}).result;
+  for (const word of [String(STATS.total), String(STATS.categories), 'pick_kaomoji', '3-5', '一条',
+    '句尾', '安慰', '正式', '坏消息', '用户难过', '要求不用', '工具不可用', '无候选', '纯文字', 'SKILL.md']) {
+    assert.ok(instructions.includes(word), `缺少使用说明：${word}`);
+  }
+});
+
+await t('四个工具保留必填项、数量约束、质量默认值与调用提示', () => {
+  const { tools } = rpc('tools/list').result;
+  assert.deepEqual(tools.map((tool) => tool.name), ['pick_kaomoji', 'search_kaomoji', 'decorate', 'list_categories']);
+  for (const tool of tools) {
+    const { name, inputSchema: schema, annotations } = tool;
+    assert.deepEqual(annotations, {
+      readOnlyHint: true, destructiveHint: false,
+      idempotentHint: name === 'search_kaomoji' || name === 'list_categories', openWorldHint: false,
+    });
+    if (name === 'list_categories') {
+      assert.deepEqual(schema, { type: 'object', properties: {} });
+      continue;
+    }
+    const [, args, fallback, max] = countCases.find(([key]) => key === name);
+    assert.deepEqual(schema.required, Object.keys(args));
+    const { count, quality } = schema.properties;
+    assert.deepEqual([count.type, count.minimum, count.maximum, count.default], ['integer', 1, max, fallback]);
+    assert.equal(quality.default, 'clean');
+    assert.equal(callTool(name, args).data.items.length, fallback);
+  }
+});
+
+await t('挑选文本逐条保留候选和特征，多个匹配分类都可见', () => {
+  // 「兔子」也会匹配泛动物分类；此处固定分类，确保每一条都有动物标签。
+  const { text, data } = callTool('pick_kaomoji', { mood: '', category: 'rabbit', count: 5 });
+  assert.deepEqual(text.split('\n').slice(1), data.items.map((item) => `${item} [animal]`));
+  const mixed = callTool('pick_kaomoji', { mood: '开心又难过' });
+  assert.ok(mixed.data.matched.length > 1);
+  for (const { id, zh, score } of mixed.data.matched) {
+    assert.ok(mixed.text.includes(`${zh}(${id})`));
+    assert.ok(Number.isFinite(score));
+  }
+});
+
+await t('装饰成品单独可复制，首条标签、其余候选与次选情绪均保留', () => {
+  for (const count of [1, 3, 6]) {
+    const { text, data } = callTool('decorate', { text: '🐰', count });
+    const lines = text.split('\n');
+    assert.equal(data.items.length, count);
+    assert.equal(data.decorated, `🐰 ${data.items[0]}`);
+    assert.equal(lines[1], data.decorated);
+    assert.match(lines[0], /\[animal\]/);
+    assert.equal(lines.filter((line) => line.includes('[animal]')).length, count);
+    assert.deepEqual(lines.slice(3), data.items.slice(1).map((item) => `${item} [animal]`));
+    if (count === 1) assert.equal(lines.length, 2);
+  }
+  const mixed = callTool('decorate', { text: '今天被夸了有点飘嘿嘿' });
+  assert.equal(mixed.data.mood.id, 'happy');
+  assert.match(mixed.text, /也像：害羞（shy）/);
+});
+
+await t('未命中时仍有通用文本候选、空匹配标记和下一步提示', () => {
+  for (const [name, args, field, hint] of [
+    ['pick_kaomoji', { mood: '🪐🪐🪐' }, 'matched', 'list_categories'],
+    ['decorate', { text: '！！' }, 'mood', 'pick_kaomoji'],
+  ]) {
+    const { text, data } = callTool(name, args);
+    assert.equal(data[field], null);
+    assert.ok(!Object.hasOwn(data, 'decorated'));
+    assert.deepEqual(text.split('\n').slice(1, -1), data.items);
+    assert.ok(text.includes(hint));
+  }
+});
+
+await t('跨分类搜索只合并连续来源，不漏标、不重排', () => {
+  const { text, data } = callTool('search_kaomoji', { query: '☆', count: 20 });
+  assert.equal(data.query, '☆');
+  const items = [];
+  let source;
+  const groups = new Set();
+  for (const line of text.split('\n').slice(1)) {
+    if (line.startsWith('来源：')) {
+      const name = line.slice('来源：'.length);
+      assert.notEqual(name, source?.zh);
+      source = CATS.find((c) => c.zh === name);
+      assert.ok(source);
+      groups.add(name);
+    } else {
+      assert.ok(source?.items.some((item) => clean(item.t) === line));
+      items.push(line);
+    }
+  }
+  assert.ok(groups.size > 1);
+  assert.deepEqual(items, data.items);
+});
+
+await t('分类清单逐行保留全部 id、中文名、数量和完整示例', () => {
+  const { text } = callTool('list_categories', {});
+  const rows = text.split('\n').slice(3);
+  assert.deepEqual(rows, CATS.map((c) => `${c.id} ${c.zh} ${c.items.length} ${clean(c.sample)}`));
+});
 
 await t('未知质量档位回退到 clean，三个工具都能正常返回', () => {
   const picked = callTool('pick_kaomoji', { mood: '猫', quality: '未定义' });

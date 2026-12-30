@@ -70,9 +70,11 @@ Or hand it a whole sentence and let it judge:
 
 ```
 decorate("finally finished the exam!!")
-→ mood: happy
-  decorated: finally finished the exam!! (๑˃ᴗ˂)ﻭ
-  also like: excited
+开心(happy) 示例：
+finally finished the exam!! (＾▽＾)ｱﾊﾊ
+另2条：
+ヾ('ω')ﾉ
+(ノ≧ヮ≦)ノ・*:。
 ```
 
 ## Ask in any language

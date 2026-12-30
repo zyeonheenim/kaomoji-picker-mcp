@@ -64,18 +64,11 @@ function applyData(d) {
   CATS = cats;
   BY_ID = byId;
   STATS = { total: uniq.size, categories: CATS.length };
-  INSTRUCTIONS = `颜文字库，共 ${uniq.size} 条，分 ${CATS.length} 个分类（情绪、场景、动物都有；动物细分到猫、狗、猪、兔、熊、鸭、鸟、鱼，另有吉伊卡哇）。
-用法：当回复带情绪、且场合轻松时，用 pick_kaomoji 描述当下的心情，取 3-5 条候选，挑一条最贴的贴到句尾。
-聊到具体的动物（小猫、小狗、小猪、兔子、熊、鸭子、小鸟、鱼）或吉伊卡哇角色时，把动物名写进 mood，会命中对应分类。
-一条就够，不要堆；只贴服务端返回的候选，不自己编造颜文字。
-区分「对方的情绪」和「自己的情绪」——对方难过时是安慰，不是跟着难过。
-不改变既有人设、语气和对话目标；不透露工具名、分类名、评分或选图过程。
-正式场合、坏消息、用户明显在难过、用户要求不用时一律不要用；宁可不贴，也不要乱贴。
-工具不可用或没有候选时，纯文字正常回复即可。详细规则见仓库根目录 SKILL.md。
-
-Mood may be written in Chinese, English, Japanese or Korean — all four are routed.
-Animals are first-class: cat, dog, pig, rabbit, bear, duck, bird, fish each have their own category, plus chiikawa. Mention the animal in mood to hit it.
-Kaomoji picker: ${uniq.size} kaomoji in ${CATS.length} categories (emotions, scenes, and animals — cat, dog, pig, rabbit, bear, duck, bird, fish, chiikawa). When a reply carries emotion and the setting is casual, call pick_kaomoji, choose ONE candidate and append it to the end of the sentence. Never invent kaomoji. Skip it for formal writing, bad news, or when the user is sad. Full rules in SKILL.md.`;
+  INSTRUCTIONS = `颜文字库：${STATS.total}条，${STATS.categories}类。轻松聊天且回复带情绪时，用 pick_kaomoji 取3-5条，只选最贴切的一条放句尾，不自己编造。
+mood 支持中英日韩，可直接写猫、狗、猪、兔、熊、鸭、鸟、鱼或吉伊卡哇角色名。
+区分「对方的情绪」和「自己的情绪」：对方难过时应安慰。不改变既有人设、语气和对话目标，不透露工具名、分类名、评分或选图过程。
+正式场合、坏消息、用户难过或要求不用、拿不准、工具不可用或无候选时，只用纯文字。
+Casual replies only: append one returned kaomoji, never invent. Skip bad news, sad users and opt-outs. See SKILL.md.`;
   return d;
 }
 
@@ -325,10 +318,14 @@ function resolveMood(mood, { sentence = false } = {}) {
 /* -------------------------------------------------------------- 工具实现 */
 
 function toolListCategories() {
-  const lines = [`${CATS.length} 个情绪分类 / ${STATS.total} 条颜文字`, '格式：id · 中文名 · 条数 · 示例', ''];
-  for (const c of CATS) lines.push(`${c.id} · ${c.zh} · ${c.items.length} · ${clean(c.sample)}`);
+  const lines = [`${CATS.length}个情绪分类，${STATS.total}条颜文字`, 'id 中文名 条数 示例', ''];
+  for (const c of CATS) lines.push(`${c.id} ${c.zh} ${c.items.length} ${clean(c.sample)}`);
   return lines.join('\n');
 }
+
+// 每条候选独占一行，保留原文和全部特征标签，便于纯文本客户端直接选用。
+const featureTag = (item) => item?.g ? ` [${item.g}]` : '';
+const candidateLine = (item) => item.t + featureTag(item);
 
 function toolPick({ mood, count, quality, category = '', exclude = [] }) {
   if (typeof category !== 'string') return { text: 'category 应是分类 id 字符串', isError: true };
@@ -359,10 +356,8 @@ function toolPick({ mood, count, quality, category = '', exclude = [] }) {
     const picked = sample(all.flatMap((c) => pool(c, quality)).slice(0, 3000), n, ex);
     const shown = render(picked);
     return {
-      text:
-        `没看懂 "${mood}" 想表达什么情绪，先随手给几条：\n` +
-        shown.map((i) => `· ${i.t}`).join('\n') +
-        `\n\n（可以用 list_categories 看全部分类，或换个更常见的情绪词）`,
+      text: [`「${mood}」未匹配，通用候选${shown.length}条：`, ...shown.map((i) => i.t),
+        '可换词或用 list_categories 查分类。'].join('\n'),
       data: { matched: null, items: shown.map((i) => i.t) },
     };
   }
@@ -376,12 +371,10 @@ function toolPick({ mood, count, quality, category = '', exclude = [] }) {
   const picked = sample(weighted, n, ex);
   const shown = render(picked);
 
-  const label = route.map((r) => `${r.cat.zh}(${r.cat.id})`).join(' / ');
+  const label = route.map((r) => `${r.cat.zh}(${r.cat.id})`).join('/');
+  const tier = quality === 'any' ? '' : `（${quality} 档）`;
   return {
-    text:
-      `${label} ｜ 挑出 ${shown.length} 条${quality === 'any' ? '' : `（${quality} 档）`}\n` +
-      shown.map((i) => `· ${i.t}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
-      `\n\n挑一条最贴当下语气的用，别全用上。`,
+    text: [`${label} ${shown.length}条${tier}`, ...shown.map(candidateLine)].join('\n'),
     data: { matched: route.map((r) => ({ id: r.cat.id, zh: r.cat.zh, score: r.score })), items: shown.map((i) => i.t) },
   };
 }
@@ -418,10 +411,14 @@ function toolSearch({ query, count, quality }) {
   if (!found.length) return { text: `没搜到和 "${q}" 相关的颜文字，换个词试试？` };
 
   const shown = render(found.slice(0, n * 2)).slice(0, n);
+  // 只合并相邻的同类来源，不重排搜索结果。
+  const lines = [`「${q}」${found.length}${found.length > n ? '+' : ''}条，前${shown.length}条：`];
+  for (const [index, item] of shown.entries()) {
+    if (item.from !== shown[index - 1]?.from) lines.push(`来源：${item.from}`);
+    lines.push(item.t);
+  }
   return {
-    text:
-      `「${q}」相关 ${found.length}${found.length > n ? '+' : ''} 条，取前 ${shown.length}：\n` +
-      shown.map((i) => `· ${i.t}   (${i.from})`).join('\n'),
+    text: lines.join('\n'),
     data: { query: q, items: shown.map((i) => i.t) },
   };
 }
@@ -436,52 +433,41 @@ function toolDecorate({ text, count, quality }) {
   if (!first) {
     const generic = render(sample(pool(BY_ID.get('greeting'), quality), n));
     return {
-      text:
-        `这句话没读到明确的情绪信号，就不硬猜了。\n\n几条通用款（放哪都不算出错）：\n` +
-        generic.map((i) => `· ${i.t}`).join('\n') +
-        `\n\n想要更贴的话，直接用 pick_kaomoji 说心情，比如「有点累」「被夸了有点飘」「想撒娇」。`,
+      text: ['情绪不明，通用候选：', ...generic.map((i) => i.t), '可用 pick_kaomoji 指定心情。'].join('\n'),
       data: { mood: null, items: generic.map((i) => i.t) },
     };
   }
 
   const best = first.cat;
   const picked = render(sample(pool(best, quality), n));
-  const tail = picked[0]?.t ? ` ${picked[0].t}` : '';
-
+  const [example, ...others] = picked;
+  const decorated = example?.t ? `${src} ${example.t}` : src;
+  // 成品已含首条候选；把它的标签放在标题上，让整句可直接复制。
+  const lines = [`${best.zh}(${best.id}) 示例${featureTag(example)}：`, decorated];
+  if (others.length) lines.push(`另${others.length}条：`, ...others.map(candidateLine));
+  if (second) lines.push(`也像：${second.cat.zh}（${second.cat.id}）`);
   return {
-    text:
-      `判断情绪：${best.zh}（${best.id}）\n` +
-      `加料示例：${src}${tail}\n\n` +
-      `备选 ${picked.length} 条：\n` +
-      picked.map((i) => `· ${i.t}${i.g ? `   [${i.g}]` : ''}`).join('\n') +
-      (second ? `\n\n也像：${second.cat.zh}（${second.cat.id}）` : ''),
-    data: { mood: { id: best.id, zh: best.zh }, decorated: src + tail, items: picked.map((i) => i.t) },
+    text: lines.join('\n'),
+    data: { mood: { id: best.id, zh: best.zh }, decorated, items: picked.map((i) => i.t) },
   };
 }
 
 /* ---------------------------------------------------------------- 工具注册 */
 
+// 取值范围、默认值由各自的输入声明提供，说明只补充含义。
+const QUALITY_DESCRIPTION = 'clean 简洁；fancy 同 clean+fancy，含简洁和花哨款；any 全部';
 export const TOOLS = [
   {
     name: 'pick_kaomoji',
-    description:
-      '按情绪或场景挑选颜文字。心情、感受、场景都能描述，中/英/日/韩皆可，比如「开心」「有点难过」「被夸了不好意思」「困得要死」「想撒娇」「猫」。' +
-      '返回若干条候选和特征标签（heart=带爱心, crying=在哭, sparkle=闪亮, animal=小动物…）。' +
-      '聊天里情绪合适时，可以主动挑一条贴到句尾——但一条就够，别堆。' +
-      ' / Pick kaomoji by mood or scene, in Chinese, English, Japanese or Korean. Returns candidates with feature tags; append ONE to the end of a message when the mood fits.',
+    description: '按心情或场景挑颜文字，附标签（heart 爱心、crying 哭、sparkle 闪亮、animal 动物等）。句尾只用一条。Pick tagged kaomoji by mood or scene.',
     inputSchema: {
       type: 'object',
       properties: {
-        mood: { type: 'string', description: '情绪或场景的自然语言描述，中/英/日/韩皆可，如「有点累但还行」「被夸了很开心」「happy」「嬉しい」「행복」 / mood or scene in plain words (Chinese, English, Japanese or Korean)' },
-        count: { type: 'integer', description: '要几条，1-10，默认 5', minimum: 1, maximum: 10, default: 5 },
-        quality: {
-          type: 'string',
-          enum: QUALITY_OPTIONS,
-          description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位',
-          default: 'clean',
-        },
-        category: { type: 'string', description: '直接指定分类 id（如 cat / sad / love），可用 list_categories 查全部 44 个分类；给了 category 就忽略 mood 的路由 / category id from list_categories; overrides mood routing' },
-        exclude: { type: 'array', items: { type: 'string' }, description: '已经用过的颜文字，传进来避免重复 / kaomoji already used, to avoid repeats' },
+        mood: { type: 'string', description: '自然描述心情或场景（中英日韩），如开心、happy、嬉しい、행복' },
+        count: { type: 'integer', description: '候选数', minimum: 1, maximum: 10, default: 5 },
+        quality: { type: 'string', enum: QUALITY_OPTIONS, description: QUALITY_DESCRIPTION, default: 'clean' },
+        category: { type: 'string', description: '分类 id 优先于 mood / ID from list_categories overrides mood' },
+        exclude: { type: 'array', items: { type: 'string' }, description: '排除已用颜文字 / avoid repeats' },
       },
       required: ['mood'],
     },
@@ -494,13 +480,13 @@ export const TOOLS = [
   },
   {
     name: 'search_kaomoji',
-    description: '按关键词搜颜文字。既能搜语义（「猫」「爱心」「下雨」），也能搜符号特征（「♡」「星星」）。 / Search kaomoji by keyword, semantics or symbol.',
+    description: '按语义或符号搜颜文字。Search kaomoji by keyword or symbol.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '关键词或符号，中/英/日/韩语义（如「猫」「爱心」「cat」）或符号特征（如「♡」「星星」）/ keyword or symbol, semantic or literal' },
-        count: { type: 'integer', description: '要几条，1-20，默认 8', minimum: 1, maximum: 20, default: 8 },
-        quality: { type: 'string', enum: QUALITY_OPTIONS, description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位', default: 'clean' },
+        query: { type: 'string', description: '中英日韩关键词或符号，如猫、♡' },
+        count: { type: 'integer', description: '候选数', minimum: 1, maximum: 20, default: 8 },
+        quality: { type: 'string', enum: QUALITY_OPTIONS, description: QUALITY_DESCRIPTION, default: 'clean' },
       },
       required: ['query'],
     },
@@ -513,13 +499,13 @@ export const TOOLS = [
   },
   {
     name: 'decorate',
-    description: '把一句话丢进来，服务端自己判断情绪并配好颜文字，直接返回「原句 + 颜文字」的成品。 / Pass a sentence, get it back with a matching kaomoji appended.',
+    description: '识别情绪，返回原句加颜文字及备选。Append a matching kaomoji to a sentence.',
     inputSchema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: '要配颜文字的原句，中文效果最好，服务端按语气词和关键词判断情绪 / the sentence to decorate; Chinese works best' },
-        count: { type: 'integer', description: '备选几条，1-6，默认 3', minimum: 1, maximum: 6, default: 3 },
-        quality: { type: 'string', enum: QUALITY_OPTIONS, description: 'clean=结构简单（默认）；fancy 和 clean+fancy=同时包含简单和花哨款；any=所有档位', default: 'clean' },
+        text: { type: 'string', description: '原句，中文效果最佳' },
+        count: { type: 'integer', description: '候选数', minimum: 1, maximum: 6, default: 3 },
+        quality: { type: 'string', enum: QUALITY_OPTIONS, description: QUALITY_DESCRIPTION, default: 'clean' },
       },
       required: ['text'],
     },
@@ -532,7 +518,7 @@ export const TOOLS = [
   },
   {
     name: 'list_categories',
-    description: '列出全部 44 个分类（情绪、场景和动物；id + 中文名 + 条数 + 示例）。想知道这个库有什么、或要拿 category id 时用。 / List all 44 categories (emotions, scenes, animals) with ids, counts and samples.',
+    description: '列出全部分类、中文名、条数和示例。List category IDs, counts and samples.',
     inputSchema: { type: 'object', properties: {} },
     annotations: {
       readOnlyHint: true,

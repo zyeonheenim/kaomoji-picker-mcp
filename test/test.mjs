@@ -199,6 +199,23 @@ await t('search_kaomoji 能按符号搜到爱心', () => {
   assert.ok(data.items.length > 0);
 });
 
+await t('search_kaomoji 能按中文特征词搜（说明里举的「星星」「爱心」）', () => {
+  for (const query of ['星星', '爱心', '动物']) {
+    const { data } = callTool('search_kaomoji', { query, count: 5 });
+    assert.ok(data?.items.length > 0, `搜「${query}」应有结果`);
+  }
+  // 不只是「有结果」：返回的应确实带对应特征符号
+  const stars = callTool('search_kaomoji', { query: '星星', count: 5 }).data.items;
+  assert.ok(stars.every((x) => /[✧★✨☆]/.test(x)), `星星结果应带星形符号：${stars}`);
+  const hearts = callTool('search_kaomoji', { query: '爱心', count: 5 }).data.items;
+  assert.ok(hearts.every((x) => /[♡♥❤]/.test(x)), `爱心结果应带爱心符号：${hearts}`);
+});
+
+await t('单字母 mood 不应误路由到无关分类', () => {
+  const { data } = callTool('pick_kaomoji', { mood: 'a', count: 2 });
+  assert.equal(data.matched, null);
+});
+
 await t('decorate 判得出情绪并给出成品', () => {
   const { data } = callTool('decorate', { text: '终于考完啦！！' });
   assert.ok(data.mood, '应该有情绪判断');
